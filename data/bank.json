@@ -1,36 +1,17 @@
 {
-  "meta": {
-    "name": "Placeholder Euro Bank Configuration",
-    "isPlaceholder": true,
-    "notes": "Replace bill counts and building totals with your physical Euro Monopoly set at any time."
-  },
-  "currency": {
-    "code": "EUR",
-    "symbol": "€"
-  },
-  "startingCashPerPlayer": 1500,
-  "goSalary": 200,
-  "jailFine": 50,
-  "bills": [
-    { "denomination": 500, "count": 30 },
-    { "denomination": 100, "count": 30 },
-    { "denomination": 50, "count": 30 },
-    { "denomination": 20, "count": 30 },
-    { "denomination": 10, "count": 30 },
-    { "denomination": 5, "count": 30 },
-    { "denomination": 1, "count": 30 }
+  "currency": "EUR",
+  "denominations": [
+    { "value": 1, "count": 30 },
+    { "value": 5, "count": 30 },
+    { "value": 10, "count": 30 },
+    { "value": 20, "count": 30 },
+    { "value": 50, "count": 30 },
+    { "value": 100, "count": 30 },
+    { "value": 500, "count": 30 }
   ],
-  "buildings": {
-    "houses": 32,
-    "hotels": 12
-  },
-  "stockMarket": {
-    "bankAnchorShares": 100,
-    "marketBackingRatio": 0.1
-  },
-  "loans": {
-    "bankLoanInterestRate": 0.1,
-    "defaultBankBuybackRate": 0.5,
-    "allowClassicMortgage": false
-  }
+  "houses": 32,
+  "hotels": 12,
+  "startingCash": 1500,
+  "goSalary": 200,
+  "jailFine": 50
 }

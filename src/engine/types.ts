@@ -1,196 +1,58 @@
-export type ColorGroup =
-  | 'brown'
-  | 'light_blue'
-  | 'pink'
-  | 'orange'
-  | 'red'
-  | 'yellow'
-  | 'green'
-  | 'dark_blue';
-
-export type TileType =
-  | 'go'
-  | 'street'
-  | 'station'
-  | 'utility'
-  | 'tax'
-  | 'chance'
-  | 'community_chest'
-  | 'jail'
-  | 'free_parking'
-  | 'go_to_jail';
-
-export interface BillConfig {
-  denomination: number;
-  count: number;
-}
-
-export interface BankConfig {
-  meta?: {
-    name?: string;
-    isPlaceholder?: boolean;
-    notes?: string;
-  };
-  currency: {
-    code: string;
-    symbol: string;
-  };
-  startingCashPerPlayer: number;
-  goSalary: number;
-  jailFine: number;
-  bills: BillConfig[];
-  buildings: {
-    houses: number;
-    hotels: number;
-  };
-  stockMarket: {
-    bankAnchorShares: number;
-    marketBackingRatio: number;
-  };
-  loans: {
-    bankLoanInterestRate: number;
-    defaultBankBuybackRate: number;
-    allowClassicMortgage: boolean;
-  };
-}
-
-export interface ColorGroupConfig {
-  label: string;
-  hex: string;
-  tileIds: number[];
-}
-
-export interface BaseTileConfig {
-  id: number;
-  name: string;
-  type: TileType;
-}
-
-export interface StreetTileConfig extends BaseTileConfig {
-  type: 'street';
-  colorGroup: ColorGroup;
-  price: number;
-  houseCost: number;
-  rents: [number, number, number, number, number, number];
-}
-
-export interface StationTileConfig extends BaseTileConfig {
-  type: 'station';
-  price: number;
-  rents: [number, number, number, number];
-}
-
-export interface UtilityTileConfig extends BaseTileConfig {
-  type: 'utility';
-  price: number;
-  diceMultipliers: [number, number];
-}
-
-export interface TaxTileConfig extends BaseTileConfig {
-  type: 'tax';
-  taxAmount: number;
-}
-
-export interface SpecialTileConfig extends BaseTileConfig {
-  type: 'go' | 'chance' | 'community_chest' | 'jail' | 'free_parking' | 'go_to_jail';
-}
-
-export type TileConfig =
-  | StreetTileConfig
-  | StationTileConfig
-  | UtilityTileConfig
-  | TaxTileConfig
-  | SpecialTileConfig;
-
-export type OwnableTileConfig = StreetTileConfig | StationTileConfig | UtilityTileConfig;
-
-export interface BoardConfig {
-  meta?: {
-    name?: string;
-    isPlaceholder?: boolean;
-    notes?: string;
-  };
-  colorGroups: Record<ColorGroup, ColorGroupConfig>;
-  tiles: TileConfig[];
-}
-
-export type CardEffect =
-  | { type: 'collect'; amount: number }
-  | { type: 'pay'; amount: number }
-  | { type: 'move_to'; targetTileId: number; collectGoIfPassed: boolean }
-  | { type: 'move_relative'; offset: number }
-  | { type: 'nearest_station'; rentMultiplier?: number }
-  | { type: 'nearest_utility'; rentMultiplierOverride?: number }
-  | { type: 'go_to_jail' }
-  | { type: 'get_out_of_jail_free' }
-  | { type: 'repairs'; perHouse: number; perHotel: number }
-  | { type: 'pay_each_player'; amount: number }
-  | { type: 'collect_from_each_player'; amount: number };
-
-export interface CardConfig {
-  id: string;
-  text: string;
-  effect: CardEffect;
-}
-
-export interface CardsConfig {
-  meta?: {
-    name?: string;
-    isPlaceholder?: boolean;
-    notes?: string;
-  };
-  chance: CardConfig[];
-  communityChest: CardConfig[];
-}
+import type { Piece, PlayerColor } from './pieces';
+import type { GameData } from '../data/schema';
 
 export type EndTrigger =
-  | { type: 'turnLimit'; maxRounds: number }
+  | { type: 'turnLimit'; rounds: number }
   | { type: 'timeLimitMinutes'; minutes: number }
   | { type: 'firstBankruptcy' }
   | { type: 'lastPlayerStanding' };
 
-export interface GameRulesConfig {
-  allowBuildOnPurchaseTurn: boolean;
-  bankBuybackRate: number;
-  allowClassicMortgage: boolean;
+export interface Settings {
   endTrigger: EndTrigger;
+  /** Share of a deed's price the Bank pays when buying it back, 0 to 0.5. */
+  bankBuybackRate: number;
+  allowBuildOnPurchaseTurn: boolean;
+  /** Not built: Bank loans and deed sell-back replace mortgages. */
+  allowClassicMortgage: false;
 }
 
-export interface PlayerSetup {
+export interface Player {
   id: string;
   name: string;
-  color: string;
-}
-
-export interface PlayerState {
-  id: string;
-  name: string;
-  color: string;
+  piece: Piece;
+  color: PlayerColor;
   cash: number;
+  /** Index into board.tiles. */
   position: number;
-  inJail: boolean;
-  jailTurns: number;
-  getOutOfJailCards: number;
   shares: number;
   bankPrincipalOwed: number;
   bankInterestOwed: number;
-  isBankrupt: boolean;
+  inJail: boolean;
+  failedJailRolls: number;
+  /** Ids of the Get Out of Jail Free cards this player holds. */
+  jailCards: string[];
+  /** Out of the game, either by going bankrupt or because the host removed them. */
+  bankrupt: boolean;
+  /** Out because they left and the host removed them. */
+  removed: boolean;
 }
 
-export interface PropertyState {
-  tileId: number;
-  ownerId: string | null;
-  /** 0 = unimproved, 1..4 = houses, 5 = hotel */
-  buildings: number;
-}
-
-export interface BankState {
-  initialTotalCashSupply: number;
+export interface Bank {
   operatingReserve: number;
   marketBackingPool: number;
-  housesAvailable: number;
-  hotelsAvailable: number;
-  bankAnchorShares: number;
+  anchorShares: number;
+  /** Money printed because the Bank could not cover a GO payment. */
+  emergencyIssued: number;
+  houses: number;
+  hotels: number;
+}
+
+export interface Holding {
+  ownerId: string | null;
+  /** 0 = empty, 1-4 = houses, 5 = hotel. */
+  level: number;
+  /** Turn on which the current owner got it. */
+  acquiredOnTurn: number | null;
 }
 
 export interface P2PLoan {
@@ -198,160 +60,122 @@ export interface P2PLoan {
   lenderId: string;
   borrowerId: string;
   remainingAmount: number;
+  /** Property the lender gets if the borrower goes bankrupt. It cannot be sold or traded until the loan is repaid. */
+  collateralTileId: string | null;
 }
 
-export interface PendingP2POffer {
-  id: string;
-  lenderId: string;
-  borrowerId: string;
-  amount: number;
+export interface TradeSide {
+  cash: number;
+  tileIds: string[];
+  jailCards: number;
 }
 
-export interface PendingTradeOffer {
-  id: string;
-  fromPlayerId: string;
-  toPlayerId: string;
-  offerCash: number;
-  requestCash: number;
-  offerTileIds: number[];
-  requestTileIds: number[];
-  offerJailCards: number;
-  requestJailCards: number;
-}
+export type Offer = { id: string; fromId: string; toId: string } & (
+  | { kind: 'loan'; lenderId: string; borrowerId: string; amount: number; collateralTileId: string | null }
+  | { kind: 'trade'; give: TradeSide; get: TradeSide }
+);
 
-export interface PendingDebt {
+export interface Debt {
   debtorId: string;
-  /** null means owed to the Bank */
+  /** null means the Bank. */
   creditorId: string | null;
   amount: number;
-  reason: string;
-  /** Phase to return to once all queued debts are settled */
-  resumePhase: 'PRE_ROLL' | 'POST_ROLL';
-}
-
-export interface StockPricePoint {
-  step: number;
-  round: number;
-  price: number;
+  /** What it is for, such as "Income Tax" or "rent for Paris". */
   reason: string;
 }
 
-export interface ActivityLogEntry {
+/** Something that happened, written for players. */
+export interface LogEntry {
   id: number;
   round: number;
+  /** Who did it. Null when it was nobody in particular. */
   playerId: string | null;
-  message: string;
-  marketDelta: number;
-  sharePriceAfter: number;
+  /** Such as "Anna built Paris up to a hotel for €1,000". */
+  text: string;
+  /** How far this moved the share price. 0 if it was less than a cent. */
+  priceChange: number;
 }
 
-export type TurnPhase =
-  | 'PRE_ROLL'
-  | 'AWAITING_BUY_DECISION'
-  | 'POST_ROLL'
-  | 'DEBT_RESOLUTION'
-  | 'GAME_OVER';
+/** What the game is waiting for. Building goes on in every phase except the last. */
+export type Phase =
+  /** The current player may trade, borrow, and roll or end the turn. */
+  | { type: 'turn' }
+  | { type: 'buyDecision'; tileId: string }
+  /** bidders[0] bids or passes next. */
+  | { type: 'auction'; tileId: string; bidders: string[]; highBid: number; highBidderId: string | null }
+  /** The debtor of debts[0] must raise cash and pay, or go bankrupt. */
+  | { type: 'debt' }
+  | { type: 'gameOver'; winnerIds: string[] };
 
-export interface PlayerRanking {
-  playerId: string;
-  name: string;
-  isBankrupt: boolean;
-  netWorth: number;
-  cash: number;
-  shareValue: number;
-  propertyValue: number;
-  buildingValue: number;
-  totalBankDebt: number;
-  netP2PBalance: number;
-}
-
-export interface DebtRescueSummary {
-  debtorId: string;
-  debtAmount: number;
-  currentCash: number;
-  shortfall: number;
-  canPayNow: boolean;
-  liquidatableShareValue: number;
-  maxBankLoanNow: number;
-  sellableBuildingValue: number;
-  sellableDeedValue: number;
-}
-
+/** Plain JSON, so it can be saved, sent and compared. */
 export interface GameState {
-  config: {
-    bank: BankConfig;
-    board: BoardConfig;
-    cards: CardsConfig;
-    rules: GameRulesConfig;
-  };
-  rngState: number;
-  startedAtMs: number;
-  stepCount: number;
+  settings: Settings;
+  randomSeed: number;
+  startedAt: number;
+  startingSupply: number;
+  players: Player[];
+  currentPlayerId: string;
+  /** Counts every turn from 1. */
+  turnNumber: number;
+  /** Counts full rounds from 1. */
   round: number;
-  currentPlayerIndex: number;
-  phase: TurnPhase;
-  consecutiveDoubles: number;
-  canRollAgain: boolean;
-  lastDice: [number, number] | null;
-  purchasedTileIdThisTurn: number | null;
-  lastDrawnCard: { deck: 'chance' | 'communityChest'; card: CardConfig } | null;
-  players: PlayerState[];
-  properties: Record<number, PropertyState>;
-  bank: BankState;
-  chanceDeck: string[];
-  communityChestDeck: string[];
+  /** True while the current player still has to roll. */
+  mustRoll: boolean;
+  doublesInARow: number;
+  lastRoll: [number, number] | null;
+  /** Every throw since the player last rolled. A card can add a second one. */
+  rolls: [number, number][];
+  /** Goes up with every throw, so a screen can tell when the dice were thrown. */
+  rollCount: number;
+  lastCardId: string | null;
+  phase: Phase;
+  debts: Debt[];
+  /** Spaces to move once the debts are paid (a jail fine after the third failed roll). */
+  moveAfterDebts: number | null;
+  bank: Bank;
+  holdings: Record<string, Holding>;
+  decks: { chance: string[]; communityChest: string[] };
   p2pLoans: P2PLoan[];
-  pendingP2POffers: PendingP2POffer[];
-  pendingTrades: PendingTradeOffer[];
-  pendingDebts: PendingDebt[];
-  nextIdCounter: number;
-  stockHistory: StockPricePoint[];
-  activityLog: ActivityLogEntry[];
-  gameOverReason: string | null;
-  winnerId: string | null;
-  finalRankings: PlayerRanking[] | null;
+  offers: Offer[];
+  nextId: number;
+  /** Share price at the start and after every turn. */
+  priceHistory: number[];
+  /** The latest things that happened, newest last. */
+  log: LogEntry[];
 }
 
-export type GameAction =
-  | { type: 'ROLL_DICE'; playerId: string }
-  | { type: 'PAY_JAIL_FINE'; playerId: string }
-  | { type: 'USE_JAIL_CARD'; playerId: string }
-  | { type: 'BUY_PROPERTY'; playerId: string }
-  | { type: 'DECLINE_PROPERTY'; playerId: string }
-  | { type: 'UPGRADE_TILE'; playerId: string; tileId: number; targetLevel: number }
-  | { type: 'SELL_BUILDING'; playerId: string; tileId: number; targetLevel: number }
-  | { type: 'SELL_DEED_TO_BANK'; playerId: string; tileId: number }
-  | { type: 'BUY_SHARES'; playerId: string; euroAmount: number }
-  | { type: 'SELL_SHARES'; playerId: string; shares?: number; sellAll?: boolean }
-  | { type: 'TAKE_BANK_LOAN'; playerId: string; principal: number }
-  | { type: 'REPAY_BANK_LOAN'; playerId: string; amount: number }
-  | { type: 'OFFER_P2P_LOAN'; lenderId: string; borrowerId: string; amount: number }
-  | { type: 'RESPOND_P2P_LOAN'; playerId: string; offerId: string; accept: boolean }
-  | { type: 'REPAY_P2P_LOAN'; playerId: string; loanId: string; amount: number }
-  | {
-      type: 'OFFER_TRADE';
-      fromPlayerId: string;
-      toPlayerId: string;
-      offerCash: number;
-      requestCash: number;
-      offerTileIds: number[];
-      requestTileIds: number[];
-      offerJailCards?: number;
-      requestJailCards?: number;
-    }
-  | { type: 'RESPOND_TRADE'; playerId: string; tradeId: string; accept: boolean }
-  | { type: 'PAY_DEBT'; playerId: string }
-  | { type: 'DECLARE_BANKRUPTCY'; playerId: string }
-  | { type: 'END_TURN'; playerId: string }
-  | { type: 'CHECK_TIME_LIMIT'; nowMs: number };
-
-export interface ActionOptions {
-  /** Optional deterministic dice override for automated testing only */
-  forcedDice?: [number, number];
-  /** Optional current wall-clock timestamp (ms) for time-limit trigger checks */
-  nowMs?: number;
+/** The fixed board data together with the changing state. */
+export interface Game {
+  data: GameData;
+  state: GameState;
 }
 
-export type ActionResult =
-  | { ok: true; state: GameState }
-  | { ok: false; error: string };
+export type Action = { playerId: string } & (
+  | { type: 'rollDice' }
+  | { type: 'payJailFine' }
+  | { type: 'useJailCard' }
+  | { type: 'endTurn' }
+  | { type: 'buyProperty' }
+  | { type: 'declineProperty' }
+  | { type: 'bid'; amount: number }
+  | { type: 'passBid' }
+  | { type: 'build'; tileId: string; levels: number }
+  | { type: 'sellBuildings'; tileId: string; levels: number }
+  | { type: 'sellDeed'; tileId: string }
+  | { type: 'buyShares'; amount: number }
+  | { type: 'sellShares'; shares: number | 'all' }
+  | { type: 'borrow'; amount: number }
+  | { type: 'repayBank'; amount: number }
+  | { type: 'repayPlayer'; loanId: string; amount: number }
+  | { type: 'offerLoan'; lenderId: string; borrowerId: string; amount: number; collateralTileId: string | null }
+  | { type: 'offerTrade'; toId: string; give: TradeSide; get: TradeSide }
+  | { type: 'acceptOffer'; offerId: string }
+  | { type: 'cancelOffer'; offerId: string }
+  | { type: 'payDebt' }
+  | { type: 'declareBankruptcy' }
+);
+
+/** An action the rules do not allow. The message is written for players. */
+export class RuleError extends Error {
+  override name = 'RuleError';
+}
