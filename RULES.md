@@ -138,16 +138,16 @@ No bucket and no player's cash is ever negative.
 
 ## 9. Standard rules used where the brief is silent **[Added]**
 
-- **Doubles:** roll again. Three doubles in a row sends you to jail.
+- **Doubles** (confirmed by the game owner): roll again after the move. A third doubles in a row sends you straight to jail, without moving.
 - **Unowned property:** buy it at its price. If you decline, it is auctioned to the other players. Bidding goes round the table from the next player. Bids start at €1, and a player who passes is out.
   - The player who sends a property to auction cannot bid on it (decided by the game owner).
   - With only two players left in the game there are no auctions (decided by the game owner). A property that is not bought stays with the Bank at its full price, until someone lands on it.
 - **Stations:** rent is €25, €50, €100 or €200 for 1 to 4 owned.
 - **Utilities:** rent is 4 × the dice with one owned, 10 × with both.
-- **Jail:** leave by rolling doubles, paying €50 or using a card. After three failed rolls you must pay. You still collect rent, and you do not collect GO on the way in.
+- **Jail** (decided by the game owner): on your turn you have three chances to roll doubles. Doubles get you out and move you, but do not give an extra roll. Before each roll you can also pay €50 or use a Get Out of Jail Free card, and then you roll as usual. After three rolls without doubles you have to pay €50, and you move by the last roll. You still collect rent, and you do not collect GO on the way in.
 - **Taxes:** Income Tax is a flat €200 and Luxury Tax is €100.
 - **Free Parking:** nothing happens.
-- **Cards:** drawn from the top and returned to the bottom. A Get Out of Jail Free card stays out until it is used.
+- **Cards:** drawn from the top and returned to the bottom. A Get Out of Jail Free card stays with the player until it is used. It works once, and then goes back to the bottom of its own deck. Until then its owner can sell it to another player at any price (section 7).
 
 ## 10. Game end and winner
 

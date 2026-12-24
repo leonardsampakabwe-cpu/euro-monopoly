@@ -81,7 +81,7 @@ function SideForm({ game, player, side, onChange }: {
         );
       })}
       {player.jailCards.length > 0 && (
-        <Field label="Jail cards">
+        <Field label="Get Out of Jail Free cards">
           {(id) => (
             <select id={id} className={inputClass} value={side.jailCards} onChange={(event) => onChange({ ...side, jailCards: Number(event.target.value) })}>
               {Array.from({ length: player.jailCards.length + 1 }, (_, count) => <option key={count}>{count}</option>)}

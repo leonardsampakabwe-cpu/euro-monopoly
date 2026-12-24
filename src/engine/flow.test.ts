@@ -13,6 +13,16 @@ function draw(game: Game, cardId: string): Game {
   return rollOnto(stacked, deck === 'chance' ? 'chance-1' : 'chest-2');
 }
 
+/** Puts the current player in jail at the start of their turn. */
+const inJail = (game: Game) => withState(game, (state) => {
+  Object.assign(playerById(state, state.currentPlayerId), { inJail: true, position: positionOf('jail') });
+});
+
+const holdCard = (game: Game, playerId: string) => withState(game, (state) => {
+  state.decks.chance = state.decks.chance.filter((id) => id !== 'ch-jail-free');
+  playerById(state, playerId).jailCards = ['ch-jail-free'];
+});
+
 describe('turns, dice and jail', () => {
   it('makes the player roll once, then passes the turn', () => {
     let game = newGame();
@@ -25,9 +35,12 @@ describe('turns, dice and jail', () => {
   });
 
   it('gives another roll for doubles and jail for three in a row', () => {
-    let game = rollOnto(newGame(), 'free-parking', [2, 2]);
-    expect(game.state.mustRoll).toBe(true);
-    game = withState(game, (s) => { s.doublesInARow = 2; });
+    let game = newGame();
+    for (const dice of [[2, 2], [5, 5]] as const) {
+      game = rollOnto(game, 'free-parking', [...dice]);
+      expect(game.state).toMatchObject({ currentPlayerId: 'anna', mustRoll: true });
+      expect(() => act(game, 'anna', { type: 'endTurn' })).toThrow('still have to roll');
+    }
     game = roll(game, [3, 3]);
     expect(playerById(game.state, 'anna')).toMatchObject({ inJail: true, position: positionOf('jail') });
     expect(game.state.mustRoll).toBe(false);
@@ -42,13 +55,18 @@ describe('turns, dice and jail', () => {
     expect(game.state.mustRoll).toBe(false);
   });
 
-  it('charges the fine after the third failed roll, then moves', () => {
-    const jailed = withState(newGame(), (s) => {
-      Object.assign(playerById(s, 'anna'), { inJail: true, failedJailRolls: 2, position: positionOf('jail') });
-    });
+  it('gives three chances to roll doubles in the same turn, then charges the fine and moves', () => {
+    let jailed = roll(inJail(newGame()), [1, 2]);
+    expect(playerById(jailed.state, 'anna')).toMatchObject({ inJail: true, cash: 1500, position: positionOf('jail') });
+    expect(jailed.state).toMatchObject({ currentPlayerId: 'anna', turnNumber: 1, mustRoll: true });
+    expect(() => act(jailed, 'anna', { type: 'endTurn' })).toThrow('still have to roll');
+    jailed = roll(jailed, [2, 5]);
+    expect(playerById(jailed.state, 'anna')).toMatchObject({ inJail: true, cash: 1500 });
+
     const game = roll(jailed, [1, 3]);
     expect(playerById(game.state, 'anna')).toMatchObject({ inJail: false, cash: 1450, position: 14 });
     expect(game.state.phase).toEqual({ type: 'buyDecision', tileId: 'prague' });
+    expect(game.state.mustRoll).toBe(false);
 
     const broke = roll(setCash(give(jailed, 'anna', { riga: 0 }), 'anna', 20), [1, 3]);
     expect(broke.state.phase.type).toBe('debt');
@@ -57,15 +75,50 @@ describe('turns, dice and jail', () => {
     expect(playerById(paid.state, 'anna')).toMatchObject({ cash: 0, position: 14 });
   });
 
-  it('lets a player pay or use a card before rolling in jail', () => {
-    const jailed = withState(newGame(), (s) => {
-      Object.assign(playerById(s, 'anna'), { inJail: true, position: positionOf('jail'), jailCards: ['ch-jail-free'] });
-      s.decks.chance = s.decks.chance.filter((id) => id !== 'ch-jail-free');
+  it('leaves jail on any of the three chances', () => {
+    const game = roll(roll(roll(inJail(newGame()), [1, 2]), [4, 1]), [5, 5]);
+    expect(playerById(game.state, 'anna')).toMatchObject({ inJail: false, cash: 1500, position: positionOf('free-parking') });
+    expect(game.state.mustRoll).toBe(false);
+  });
+
+  it('starts every turn in jail with three chances', () => {
+    // Games saved before this rule can still have failed rolls from an earlier turn.
+    const saved = withState(rollOnto(newGame(['anna', 'ben']), 'free-parking'), (s) => {
+      Object.assign(playerById(s, 'ben'), { inJail: true, failedJailRolls: 2, position: positionOf('jail') });
     });
-    expect(playerById(act(jailed, 'anna', { type: 'payJailFine' }).state, 'anna')).toMatchObject({ inJail: false, cash: 1450 });
-    const game = act(jailed, 'anna', { type: 'useJailCard' });
-    expect(playerById(game.state, 'anna')).toMatchObject({ inJail: false, cash: 1500, jailCards: [] });
-    expect(game.state.decks.chance.at(-1)).toBe('ch-jail-free');
+    const game = roll(act(saved, 'anna', { type: 'endTurn' }), [1, 2]);
+    expect(playerById(game.state, 'ben')).toMatchObject({ inJail: true, cash: 1500, failedJailRolls: 1 });
+  });
+
+  it('lets a player pay or use a card before any roll in jail, and then rolls as usual', () => {
+    const jailed = holdCard(inJail(newGame()), 'anna');
+    for (const game of [jailed, roll(jailed, [1, 2]), roll(roll(jailed, [1, 2]), [4, 1])]) {
+      const paid = act(game, 'anna', { type: 'payJailFine' });
+      expect(playerById(paid.state, 'anna')).toMatchObject({ inJail: false, cash: 1450, jailCards: ['ch-jail-free'] });
+      const free = act(game, 'anna', { type: 'useJailCard' });
+      expect(playerById(free.state, 'anna')).toMatchObject({ inJail: false, cash: 1500, jailCards: [] });
+      for (const out of [paid, free]) expect(roll(out, [2, 2]).state).toMatchObject({ mustRoll: true, doublesInARow: 1 });
+    }
+  });
+
+  it('takes a used card back into its deck, so it works once', () => {
+    const used = act(holdCard(inJail(newGame()), 'anna'), 'anna', { type: 'useJailCard' });
+    expect(used.state.decks.chance.at(-1)).toBe('ch-jail-free');
+    expect(() => act(inJail(used), 'anna', { type: 'useJailCard' })).toThrow('do not have a Get Out of Jail Free card');
+  });
+
+  it('lets players sell the card for any price, also to someone in jail', () => {
+    for (const price of [1, 37, 1500]) {
+      let game = roll(holdCard(inJail(newGame()), 'ben'), [1, 2]);
+      game = act(game, 'ben', {
+        type: 'offerTrade', toId: 'anna',
+        give: { cash: 0, tileIds: [], jailCards: 1 }, get: { cash: price, tileIds: [], jailCards: 0 },
+      });
+      game = act(act(game, 'anna', { type: 'acceptOffer', offerId: offerId(game) }), 'anna', { type: 'useJailCard' });
+      expect(playerById(game.state, 'anna')).toMatchObject({ inJail: false, cash: 1500 - price, jailCards: [] });
+      expect(playerById(game.state, 'ben')).toMatchObject({ cash: 1500 + price, jailCards: [] });
+      assertInvariants(game);
+    }
   });
 });
 

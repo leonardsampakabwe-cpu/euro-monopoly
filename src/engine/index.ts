@@ -17,7 +17,7 @@ export * from './queries';
 export { euro, MAX_PLAYERS, MIN_PLAYERS, openingMoney } from './money';
 export { describeSide } from './offers';
 export { rescueOptions, type RescueOptions } from './rescue';
-export { cardById } from './flow';
+export { cardById, MAX_JAIL_ROLLS } from './flow';
 export { assignColors, assignPieces, PIECES, PLAYER_COLORS, upgradeState, type Piece, type PlayerColor } from './pieces';
 
 export const ANCHOR_SHARES = 100;

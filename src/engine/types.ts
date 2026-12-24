@@ -28,6 +28,7 @@ export interface Player {
   bankPrincipalOwed: number;
   bankInterestOwed: number;
   inJail: boolean;
+  /** Rolls without doubles in jail, in the current turn. */
   failedJailRolls: number;
   /** Ids of the Get Out of Jail Free cards this player holds. */
   jailCards: string[];

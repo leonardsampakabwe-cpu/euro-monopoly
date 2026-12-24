@@ -9,6 +9,7 @@ import { DealsPanel, Offers } from './DealsPanel';
 import { Dice } from './Dice';
 import { euro, levelName, place } from './format';
 import { History, Latest } from './History';
+import { JailCards } from './JailCards';
 import { LoansPanel } from './LoansPanel';
 import { MarketPanel } from './MarketPanel';
 import { setAnimations, useAnimationsOn } from './motion';
@@ -110,6 +111,7 @@ export function GameScreen({ session: live }: { session: Session }) {
 
         <div className="space-y-3">
           <Offers session={session} />
+          <JailCards session={session} />
           <Players session={session} onRemove={setRemovingId} />
           <section className="rounded-lg bg-panel">
             <div role="tablist" aria-label="Game panels" className="flex border-b border-line px-2">
@@ -230,7 +232,12 @@ function Players({ session, onRemove }: { session: Session; onRemove: (playerId:
     const { rank } = ranking.find(({ playerId }) => playerId === player.id)!;
     const { total, bankDebt, playerLoans } = worthOf(game, player.id);
     const owed = bankDebt + Math.max(0, -playerLoans);
-    return `${allEqual ? 'Worth' : `${place(rank)}, worth`} ${euro(total)}${owed > 0 ? `, owes ${euro(owed)}` : ''}`;
+    const cards = player.jailCards.length;
+    return [
+      `${allEqual ? 'Worth' : `${place(rank)}, worth`} ${euro(total)}`,
+      ...(owed > 0 ? [`owes ${euro(owed)}`] : []),
+      ...(cards > 0 ? [`has ${cards === 1 ? 'a jail card' : `${cards} jail cards`}`] : []),
+    ].join(', ');
   }
 
   return (

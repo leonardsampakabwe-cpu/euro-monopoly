@@ -11,7 +11,8 @@ import { rollTwoDice } from './random';
 import { rescueOptions } from './rescue';
 import { RuleError, type Game, type GameState, type Player } from './types';
 
-const MAX_JAIL_ROLLS = 3;
+/** Chances to roll doubles in one turn in jail. Without doubles, the player then has to pay. */
+export const MAX_JAIL_ROLLS = 3;
 
 export function currentPlayer(state: GameState): Player {
   return playerById(state, state.currentPlayerId);
@@ -210,9 +211,9 @@ export function rollDice(game: Game): void {
   if (player.inJail) {
     if (!isDouble) {
       player.failedJailRolls += 1;
-      const mayStay = player.failedJailRolls < MAX_JAIL_ROLLS;
-      record(state, player.id, `${player.name} ${rolled} and ${mayStay ? 'stays in jail' : 'has to pay to leave jail'}`);
-      if (mayStay) return;
+      state.mustRoll = player.failedJailRolls < MAX_JAIL_ROLLS;
+      record(state, player.id, `${player.name} ${rolled} and ${state.mustRoll ? 'stays in jail' : 'has to pay to leave jail'}`);
+      if (state.mustRoll) return;
       owe(state, player, null, data.bank.jailFine, 'the jail fine');
       state.moveAfterDebts = total;
     }
@@ -440,7 +441,9 @@ export function nextTurn(game: Game, now: number): void {
     if (outOfTurns || outOfTime) return finishGame(game);
     state.round += 1;
   }
-  state.currentPlayerId = (later ?? activePlayers(state)[0]!).id;
+  const next = later ?? activePlayers(state)[0]!;
+  next.failedJailRolls = 0;
+  state.currentPlayerId = next.id;
   state.turnNumber += 1;
   state.mustRoll = true;
   state.doublesInARow = 0;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
-  auctionsAllowed, cardById, holdingOf, isPledged, playerById, playerToAct, propertiesOf, propertyById, tileUnder, type Game,
+  auctionsAllowed, cardById, holdingOf, isPledged, MAX_JAIL_ROLLS, playerById, playerToAct, propertiesOf, propertyById, tileUnder,
+  type Game,
 } from '../engine';
 import { Dice } from './Dice';
 import { euro } from './format';
@@ -144,7 +145,7 @@ function LendButton({ session, meId }: { session: Session; meId: string }) {
 }
 
 function Situation({ game }: { game: Game }) {
-  const { state } = game;
+  const { data, state } = game;
   const { phase } = state;
   const actor = playerToAct(state);
   if (phase.type === 'debt') {
@@ -165,10 +166,18 @@ function Situation({ game }: { game: Game }) {
   const tile = tileUnder(game, actor);
   if (phase.type === 'buyDecision') return <p>{tile.name} is for sale.</p>;
   if (actor.inJail) {
-    const tries = 3 - actor.failedJailRolls;
-    if (state.mustRoll) return <p>In jail. {tries === 1 ? '1 roll' : `${tries} rolls`} left before paying.</p>;
-    return <p>{actor.failedJailRolls > 0 ? 'In jail. No doubles this time.' : 'Sent to jail.'}</p>;
+    if (!state.mustRoll) return <p>{state.doublesInARow === 3 && 'Three doubles in a row. '}Sent to jail.</p>;
+    const left = MAX_JAIL_ROLLS - actor.failedJailRolls;
+    const chances = left === 1 ? '1 chance' : `${left} chances`;
+    const fine = euro(data.bank.jailFine);
+    if (actor.failedJailRolls === 0) return <p>In jail. {chances} to roll doubles before paying {fine}.</p>;
+    return <p>No doubles. {chances} left before paying {fine}.</p>;
   }
-  if (tile.type === 'street' && isPledged(state, tile.id)) return <p>On {tile.name}, a guarantee for a loan.</p>;
-  return <p>On {tile.name}.</p>;
+  return (
+    <p>
+      On {tile.name}{tile.type === 'street' && isPledged(state, tile.id) && ', a guarantee for a loan'}.
+      {state.mustRoll && state.doublesInARow === 1 && ' Doubles, so another roll.'}
+      {state.mustRoll && state.doublesInARow === 2 && ' Doubles again, so another roll. A third time means jail.'}
+    </p>
+  );
 }

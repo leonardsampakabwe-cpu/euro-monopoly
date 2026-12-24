@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { applyAction, type Action, type Game } from '../engine';
+import { applyAction, playerById, type Action, type Game } from '../engine';
 import type { Roll } from './Dice';
 import { useAnimationsOn } from './motion';
 import type { Move, Session } from './session';
@@ -64,6 +64,7 @@ export function useDiceRoll(live: Session): { session: Session; dice: DiceView |
     };
   }
   // At the start of a turn, the dice still belong to the previous player.
-  const showDice = state.lastRoll && !(state.mustRoll && state.doublesInARow === 0) && state.phase.type !== 'gameOver';
+  const rolled = !state.mustRoll || state.doublesInARow > 0 || playerById(state, state.currentPlayerId).failedJailRolls > 0;
+  const showDice = state.lastRoll && rolled && state.phase.type !== 'gameOver';
   return { session: live, dice: showDice ? { roll: state.lastRoll!, rollNumber: state.rollCount, rolling } : null, rollingCard: null };
 }
