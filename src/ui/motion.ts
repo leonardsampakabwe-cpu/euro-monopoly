@@ -1,34 +1,32 @@
 import { useSyncExternalStore } from 'react';
 
 const KEY = 'euro-monopoly.animations';
-const systemReduces = matchMedia('(prefers-reduced-motion: reduce)');
 
-function readChoice(): 'on' | 'off' | null {
+function readChoice(): boolean {
   try {
-    const saved = localStorage.getItem(KEY);
-    return saved === 'on' || saved === 'off' ? saved : null;
+    return localStorage.getItem(KEY) !== 'off';
   } catch {
-    return null;
+    return true;
   }
 }
-let choice = readChoice();
+/**
+ * On until the player turns them off, also when the computer asks for less motion. The rolling dice
+ * and moving pieces are part of the game, and the button to turn them off is always in sight.
+ */
+let animations = readChoice();
 const listeners = new Set<() => void>();
-
-/** Follows the "reduce motion" setting of the computer, unless the player chose for this game. */
-export const animationsOn = () => (choice ? choice === 'on' : !systemReduces.matches);
 
 /** index.css switches off all animations without this attribute. */
 function show(): void {
-  document.documentElement.toggleAttribute('data-animations', animationsOn());
+  document.documentElement.toggleAttribute('data-animations', animations);
   for (const listener of listeners) listener();
 }
-systemReduces.addEventListener('change', show);
 show();
 
 export function setAnimations(on: boolean): void {
-  choice = on ? 'on' : 'off';
+  animations = on;
   try {
-    localStorage.setItem(KEY, choice);
+    localStorage.setItem(KEY, on ? 'on' : 'off');
   } catch {
     // Without storage the choice lasts until the page is closed.
   }
@@ -39,5 +37,5 @@ export function useAnimationsOn(): boolean {
   return useSyncExternalStore((listener) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
-  }, animationsOn);
+  }, () => animations);
 }

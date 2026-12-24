@@ -8,15 +8,18 @@ You need [Node.js](https://nodejs.org) 22.12 or newer, up to 26.
 
 ```
 npm install
+npm run build
 npm start
 ```
+
+After the first time, `npm start` is enough. Run `npm run build` again when the code changes.
 
 Open http://localhost:3001. Players on the same Wi-Fi can open `http://<your computer's IP address>:3001`. Set `PORT` to use another port.
 
 - **Play online:** create a room and share its code or link.
 - **Play on this computer:** everyone takes turns on one screen. The game is saved in the browser.
 
-The dice roll and the pieces move only when animations are on. The game follows your computer's "reduce motion" setting, and the **Animations** button at the top of the game changes it. A browser that cannot draw 3D (WebGL) shows the pieces as letters and the buildings as small icons.
+The dice roll and the pieces move across the board. The **Animations** button at the top of the game turns this off and on. A browser that cannot draw 3D (WebGL) shows the pieces as letters and the buildings as small icons.
 
 A player who loses connection keeps their seat, and the host can remove them if they do not come back.
 
@@ -26,7 +29,7 @@ Running online games are saved in the `saves/` folder after every move, so they 
 
 The page and the game server are one service, so any host that runs Node or Docker and allows WebSockets will do.
 
-- **Render:** with the code on GitHub, open the [Render dashboard](https://dashboard.render.com), choose **New > Blueprint** and connect the repository. `render.yaml` holds the settings. The free plan goes to sleep after 15 minutes without players and needs about a minute to wake up. **Running games are lost** each time it sleeps, restarts or updates. To keep them, use a paid plan with a disk and set `SAVES_FOLDER` to a folder on that disk.
+- **Render:** with the code on GitHub, open the [Render dashboard](https://dashboard.render.com), choose **New > Blueprint** and connect the repository. `render.yaml` holds the settings. If the site does not update by itself after a change on GitHub, open the service there and choose **Manual Deploy > Deploy latest commit**. The free plan goes to sleep after 15 minutes without players and needs about a minute to wake up. **Running games are lost** each time it sleeps, restarts or updates. To keep them, use a paid plan with a disk and set `SAVES_FOLDER` to a folder on that disk.
 - **Docker:** running games are kept in the `euro-monopoly-saves` volume.
 
   ```

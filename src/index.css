@@ -130,7 +130,7 @@
   from { transform: translateZ(calc(var(--die-size) / -2)) rotate3d(var(--axis), var(--spin)) var(--rest); }
 }
 
-/* Set by src/ui/motion.ts from the computer's setting or the player's choice. */
+/* Set by src/ui/motion.ts, unless the player turned animations off. */
 html:not([data-animations]) *,
 html:not([data-animations]) *::before,
 html:not([data-animations]) *::after {

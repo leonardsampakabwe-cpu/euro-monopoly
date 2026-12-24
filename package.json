@@ -11,8 +11,7 @@
     "dev:web": "vite",
     "dev:server": "tsx watch server/main.ts",
     "build": "tsc --noEmit && vite build",
-    "start": "npm run build && npm run serve",
-    "serve": "tsx server/main.ts",
+    "start": "tsx server/main.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
