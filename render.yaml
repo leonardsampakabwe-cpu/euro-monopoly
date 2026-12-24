@@ -1,10 +1,11 @@
+# Puts the game online with Render (render.com). One service runs the page and the game server.
 services:
   - type: web
     name: euro-monopoly
     runtime: node
     plan: free
-    buildCommand: npm install --include=dev && npm run build
-    startCommand: npm start
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run serve
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV

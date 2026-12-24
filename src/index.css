@@ -1,1 +1,139 @@
-@import "tailwindcss";
+/* Hallmark · shape: app screen · theme: custom (green card table, road-sign lettering, one yellow accent) */
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow/latin-700.css';
+/* For letters such as the Ś in Nowy Świat. */
+@import '@fontsource/barlow/latin-ext-400.css';
+@import '@fontsource/barlow-condensed/latin-500.css';
+@import '@fontsource/barlow-condensed/latin-600.css';
+@import 'tailwindcss';
+
+/* static: player colors are picked in code, so Tailwind must keep them all. */
+@theme static {
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-condensed: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+
+  --color-table: #1c4a40;
+  --color-table-deep: #143830;
+  --color-board: #e6eee2;
+  --color-panel: #f8faf6;
+  --color-ink: #14241e;
+  --color-muted: #4d5f56;
+  --color-line: #c3d0c1;
+  --color-accent: #f4c22b;
+  --color-accent-deep: #dfab0f;
+  --color-danger: #ad2219;
+  --color-gain: #17703c;
+
+  --color-player-red: #b8261d;
+  --color-player-blue: #1b56b0;
+  --color-player-green: #1a7a45;
+  --color-player-orange: #a85a00;
+  --color-player-purple: #7134a8;
+  --color-player-teal: #0b7583;
+  --color-player-pink: #b52a7b;
+  --color-player-brown: #57463a;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+  body {
+    background: var(--color-table);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-player-blue);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(from var(--color-table-deep) r g b / 0.72);
+  }
+}
+
+/* Dice: the die travels over the board, the hop inside it brings the cube closer, and the cube tumbles. */
+@layer components {
+  .die {
+    --die-size: clamp(1.75rem, 7cqw, 3.25rem);
+    position: relative;
+    width: var(--die-size);
+    height: var(--die-size);
+  }
+  .die-shadow {
+    position: absolute;
+    inset: 6%;
+    border-radius: 20%;
+    box-shadow: 0 calc(var(--die-size) * 0.1) calc(var(--die-size) * 0.22) rgb(from var(--color-ink) r g b / 0.45);
+  }
+  .die-hop {
+    position: absolute;
+    inset: 0;
+    perspective: calc(var(--die-size) * 7);
+  }
+  .die-cube {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    /* Brings the front side back to its real size. */
+    transform: translateZ(calc(var(--die-size) / -2)) rotate3d(var(--axis), 0deg) var(--rest);
+  }
+  .die-side {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+    padding: 13%;
+    border: 1px solid var(--color-line);
+    border-radius: 14%;
+    background: white;
+    box-shadow: inset 0 0 calc(var(--die-size) * 0.14) rgb(from var(--color-ink) r g b / 0.16);
+    backface-visibility: hidden;
+  }
+  .die-pip {
+    width: 72%;
+    height: 72%;
+    margin: auto;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  .die-rolling {
+    animation: die-travel 1100ms cubic-bezier(0.22, 0.65, 0.4, 1) var(--delay) backwards;
+  }
+  .die-rolling .die-hop {
+    animation: die-hop 1100ms var(--delay) backwards;
+  }
+  .die-rolling .die-cube {
+    animation: die-tumble 1100ms cubic-bezier(0.22, 0.65, 0.4, 1) var(--delay) backwards;
+  }
+}
+@keyframes die-travel {
+  from { transform: translate(var(--from-x), var(--from-y)); }
+}
+@keyframes die-hop {
+  0% { transform: scale(1.9); animation-timing-function: ease-in; }
+  30% { transform: scale(1); animation-timing-function: ease-out; }
+  46% { transform: scale(1.4); animation-timing-function: ease-in; }
+  62% { transform: scale(1); animation-timing-function: ease-out; }
+  72% { transform: scale(1.12); animation-timing-function: ease-in; }
+  82%, 100% { transform: scale(1); }
+}
+@keyframes die-tumble {
+  from { transform: translateZ(calc(var(--die-size) / -2)) rotate3d(var(--axis), var(--spin)) var(--rest); }
+}
+
+/* Set by src/ui/motion.ts from the computer's setting or the player's choice. */
+html:not([data-animations]) *,
+html:not([data-animations]) *::before,
+html:not([data-animations]) *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+}

@@ -1,170 +1,195 @@
-# Custom Multiplayer Euro Monopoly — Official Rules & Specification
+# Euro Monopoly: Rules and Invariants
 
-> This document is the single source of truth for game rules, mathematical invariants, data schemas, and architecture. Every engine rule, unit test, UI flow, and multiplayer validator must strictly enforce this specification.
-
----
-
-## 1. Architecture & Tech Stack
-
-- **Frontend:** React + Vite + TypeScript + Tailwind CSS. The board is rendered dynamically in code (CSS Grid / SVG) so property ownership, buildings, animated tokens, and tooltips scale cleanly across viewports.
-- **Pure Game Engine (`src/engine/`):** Deterministic TypeScript state machine completely decoupled from React, browser APIs, and networking. The exact same engine powers unit tests, local hotseat play, and the authoritative multiplayer server.
-- **Authoritative Multiplayer Backend (`server/` — Phase 3):** Node.js + Socket.IO server with room codes, lobby configuration, turn validation, and automatic reconnection.
-- **Data-Driven Configuration (`data/`):** All board tiles (`data/board.json`), Chance & Community Chest cards (`data/cards.json`), and Euro currency/building pools (`data/bank.json`) live in JSON files and are injected into the engine at startup—never hardcoded into engine logic.
+This file is the single source of truth for the game. Code and tests must match it.
+Rules marked **[Added]** fill a gap in the original brief. Everything else comes from the brief.
 
 ---
 
-## 2. Core Economy & Finite Conservation Rules
+## 1. Architecture
 
-1. **Currency:** Euro (`€`). All cash balances, prices, rents, loans, repayments, and payouts are **strict integers** (except player share counts and `sharePrice`, which are floating-point internally and displayed to 2 decimal places).
-2. **Finite Money Supply:**
-   - Total Bank cash at game start is computed directly by summing `denomination * count` across all Euro bills in `data/bank.json`.
-   - Money is **never conjured out of thin air**. At every point in the game:
-     `sum(all player.cash) + bank.operatingReserve + bank.marketBackingPool === initialTotalCashSupply`.
-   - If the Bank cannot fully fund an outflow from `operatingReserve + marketBackingPool`, the Bank pays only what remains (capping outflows at available Bank reserves).
-3. **Finite Building Supply:**
-   - Total houses and hotels are strictly capped by `data/bank.json` (e.g., `32` houses, `12` hotels).
-   - Pieces on the board plus pieces in the Bank always equal the starting pool counts.
+- **Frontend:** React, Vite, TypeScript and Tailwind CSS. The board is drawn in code (CSS Grid / SVG).
+- **Engine:** `src/engine/` is a pure, deterministic TypeScript state machine. It never imports React, networking, the clock or `Math.random`. Dice rolls and shuffles come from a seed kept in the game state, and the current time is passed in.
+- **Server:** Node.js and Socket.IO. It validates every action and is the only authority on game state.
+- **Data:** tiles, cards and money live in `data/board.json`, `data/cards.json` and `data/bank.json`. They are checked on load by `src/data/schema.ts`. No tile, card or money amount is hardcoded in logic.
 
----
+## 2. Money
 
-## 3. Twist 1 — Independent Build-Where-You-Land
+- The currency is the Euro (€). Cash, prices, loans and payouts are always whole numbers. Only share counts and the share price can be fractions.
+- The starting supply is the sum of `value × count` over all notes in `data/bank.json`. The current standard set has 30 of each note (€1, €5, €10, €20, €50, €100, €500), **€20,580** in total.
+- Each player starts with €1,500. 2 to 8 players.
+- The supply of houses (32) and hotels (12) is strictly limited.
 
-- **No Monopoly Required:** Players do **not** need to own a full color group to construct houses or hotels on a street.
-- **Location-Locked Building:** A player may only build on the specific street tile they are **currently standing on** during their turn.
-  - Configurable lobby flag: `allowBuildOnPurchaseTurn` (default: `true`), allowing upgrades immediately on the same turn the property is purchased as well as on future landings.
-- **Up to a Hotel in One Landing:** On a single landing, a player may upgrade that tile from `currentLevel` to any `targetLevel` (`currentLevel < targetLevel <= 5`) if they have enough cash and the Bank has the required pieces:
-  - Levels `1–4` = 1 to 4 houses; Level `5` = 1 Hotel.
-  - **Direct `0 → 5` upgrade:** Costs `5 * houseCost`, requires `1` Hotel from the Bank, and requires `0` houses.
-  - **General upgrade to Level `1–4`:** Costs `(targetLevel - currentLevel) * houseCost`, requires `(targetLevel - currentLevel)` houses from the Bank.
-  - **General upgrade to Level `5` (Hotel):** Costs `(5 - currentLevel) * houseCost`, requires `1` Hotel from the Bank, and returns `currentLevel` houses (`0–4`) to the Bank.
-- **No Even-Building Rule:** Every street upgrades and downgrades completely independently of other streets in its color group.
-- **Selling Buildings:**
-  - Players may sell buildings on any of their owned streets during their turn or during a debt check.
-  - Selling returns `Math.floor(houseCost * 0.5)` per level sold, paid out of the Bank's Operating Reserve (falling back to `marketBackingPool` only if `operatingReserve` is insufficient).
-  - Downgrading from Level `5` (Hotel) to Level `L` (`1–4`) returns `1` Hotel and takes `L` houses from the Bank (only permitted if the Bank has at least `L` houses). Downgrading from Level `5` directly to Level `0` returns `1` Hotel and requires `0` houses.
-- **Color Set Bonus Retained:** Owning all properties in a color group still **doubles the base rent** on any unimproved (`level === 0`) street in that group.
+### 2.1 The two Bank buckets
 
----
+After starting cash is dealt, the remaining Bank cash is split:
 
-## 4. Twist 2 — Bank-Backed Stock Market (Guaranteed 100% Solvency)
+- `operatingReserve`: 90%
+- `marketBackingPool`: 10%, rounded down. **[Added]** The odd euro goes to `operatingReserve`.
 
-### 4.1 Two Bank Cash Buckets
-After dealing starting cash (`startingCashPerPlayer`) to every player from the finite Bank supply, the remaining Bank cash `R` is split cleanly into two integer buckets:
-- `marketBackingPool = Math.floor(R * 0.10)` (10% of remaining Bank cash)
-- `operatingReserve = R - marketBackingPool` (90% of remaining Bank cash)
+### 2.2 Money coming in
 
-### 4.2 Anchor Shares & Share Price
-- At game start, the Bank mints **`100` non-redeemable `bankAnchorShares`**.
-- `totalShares = bankAnchorShares + sum(all player.shares)`
+Property purchases, auction wins, building costs, taxes, card fines, jail fines and loan **interest** are split 50% to `operatingReserve` and 50% to `marketBackingPool`.
+**[Added]** On odd amounts, the extra €1 goes to `operatingReserve`.
+
+### 2.3 Money going out
+
+GO, card rewards, building sell-backs and deed sell-backs are paid from `operatingReserve` first, then from `marketBackingPool`.
+
+### 2.4 GO money never runs out **[Added]**
+
+Passing or landing on GO always pays the full €200. Two rules guarantee this:
+
+1. **GO is protected from loans.** `goReserve = goSalary × number of active players`. Loans can never take `operatingReserve` below this amount.
+2. **The Bank prints as a last resort.** If both buckets together cannot cover a GO payment, the Bank issues exactly the missing amount and adds it to `bank.emergencyIssued`.
+
+GO is the **only** payment that may create new money. If the Bank cannot fully cover any other payout, it pays what it has left. The player is warned before confirming a sell-back that would be paid short.
+
+### 2.5 Cash invariant
+
+At all times:
+
+```
+sum(player.cash) + operatingReserve + marketBackingPool = startingSupply + emergencyIssued
+```
+
+No bucket and no player's cash is ever negative.
+
+## 3. Building at any time (decided by the game owner)
+
+- A full color group is **not** needed to build.
+- A player may build on any street they own, at any time: on their own turn, on someone else's turn, and wherever their piece stands. If `allowBuildOnPurchaseTurn` is off, they must wait until the turn in which they got the street is over.
+- They may upgrade by any number of levels at once, up to level 5.
+  - Levels 1 to 4 are 1 to 4 houses. Level 5 is a hotel.
+  - Each level costs `houseCost`. Going from 0 to 5 costs `5 × houseCost`, uses 1 hotel and needs 0 houses.
+  - Going from level 1–4 to level 5 returns that tile's houses to the Bank and uses 1 hotel.
+- **[Added]** Two limits keep the money right. A player who owes money must pay it before they build. The highest bidder in an auction must keep the money for their bid.
+- There is no even-building rule. Each tile goes up and down independently.
+- Selling buildings pays `floor(houseCost × 0.5)` per level. It is allowed on your turn or during a debt check, wherever you stand.
+- **[Added]** Selling down from a hotel to level 1–4 needs that many houses in the Bank. If they are not there, the player must sell down to a level the Bank can supply, or to 0.
+- Owning a full color group doubles the base rent on its level 0 tiles.
+
+## 4. Stock market
+
+- 100 `bankAnchorShares` are created at the start and can never be sold.
+- `totalShares = bankAnchorShares + sum(playerShares)`
 - `sharePrice = marketBackingPool / totalShares`
+- **Buying** with a whole amount `X`: `X` moves from the player to `marketBackingPool`, and the player gets `X / sharePrice` shares. The price does not change.
+- **Selling** `S` shares: the player gets `floor(S × sharePrice)` and the shares are destroyed. The remainder stays in the pool. **[Added]** The payout is also capped at the pool balance, to guard against decimal rounding. A tiny correction (0.000000001) keeps decimal noise from costing a player €1, so buying and selling straight away returns the same money.
+- **[Added]** Shares worth less than €1 in total cannot be sold.
+- Players trade on their own turn before ending it. They may also sell during a debt check.
+- **[Added]** Buying is paused while `marketBackingPool` is €0, because the price would be zero. It reopens when money flows back in.
 
-### 4.3 Buying Shares
-- A player invests an integer Euro amount `X` (`1 <= X <= player.cash`), provided `sharePrice > 0`.
-- `X` moves directly from `player.cash` into `bank.marketBackingPool`.
-- Player receives `newShares = X / sharePrice` (stored as float, displayed to 2 decimals).
-- Because `(marketBackingPool + X) / (totalShares + X / sharePrice) === sharePrice`, buying shares leaves `sharePrice` flat.
+**Solvency invariant:** if all players sell all their shares, in any order, every payout is made in full and `marketBackingPool` never drops below €0.
 
-### 4.4 Selling Shares & Solvency Invariant
-- A player sells `S` shares (`0 < S <= player.shares`, or "Sell All" where `S = player.shares`).
-- `payout = Math.floor(S * sharePrice)` moves from `bank.marketBackingPool` to `player.cash`.
-- Fractional Euro remainders stay in `bank.marketBackingPool`.
-- `S` is burned from `player.shares`.
-- **100% Solvency Invariant:** Because `bankAnchorShares = 100 > 0`, `sum(all player.shares) < totalShares` always holds, and every payout rounds down via `Math.floor`. Therefore, even if every player simultaneously liquidates 100% of their shares, `marketBackingPool` can **never** drop below `€0`.
+## 5. Bank loans (10% flat, no deadline)
 
-### 4.5 Gameplay Market Flows
-- **Normal Bank Inflows** (property purchases, building costs, taxes, Chance/Community Chest fines, and Bank loan **interest** repayments):
-  - Split **50% / 50%** between `operatingReserve` and `marketBackingPool` (raises `sharePrice`).
-  - Integer conservation for odd Euro amounts `A`: `toMarket = Math.floor(A / 2)`, `toOperating = A - toMarket`.
-- **Bank Outflows** (passing GO, Chance/Community Chest rewards, building sell-backs, property deed sell-backs):
-  - Paid from `operatingReserve` first.
-  - Only if `operatingReserve` is insufficient is the shortfall drawn from `marketBackingPool` (lowers `sharePrice`).
+- `creditLimit` = sum of `price` for all properties the player owns.
+- `availableCredit = max(0, creditLimit - bankPrincipalOwed)`
+- The most a player can borrow is `min(availableCredit, max(0, operatingReserve - goReserve))`.
+- Loans are paid 100% from `operatingReserve`, never from `marketBackingPool`.
+- `interestFee = ceil(principal × 0.10)` is added to `bankInterestOwed` immediately.
+- Borrowing is allowed on your turn or during a debt check.
+- Repayments pay interest first, then principal.
+  - Interest is Bank income, split 50/50.
+  - Principal goes 100% back to `operatingReserve`, so loans cannot be used to push up the share price.
+- Players may trade away or sell the properties behind a loan. No repayment is forced; `availableCredit` simply drops to 0.
+- **Deed sell-back:** a property with no buildings can be sold to the Bank for `floor(price × bankBuybackRate)`. It becomes unowned again.
+  - **[Added]** `bankBuybackRate` can be set from 0 to **0.50**. Above that, a large shareholder could profit by buying and reselling the same deed.
+- Classic mortgages are off (`allowClassicMortgage: false`).
 
-### 4.6 Trading Window
-- Players may buy or sell shares on their turn before ending their turn.
-- Players may liquidate shares during a debt/rent check to avoid bankruptcy.
+## 6. Player-to-player loans (0%, no deadline)
 
----
+- Any player may offer a whole amount to another player. Both must agree, and the lender must have the cash.
+- Loans are stored in `p2pLoans` as `{ id, lenderId, borrowerId, remainingAmount, collateralTileId }`.
+- The borrower may repay any part on their turn.
 
-## 5. Twist 3A — Property-Backed Bank Loans (10% Flat Interest, No Deadline)
+### 6.1 Secured loans (approved extra)
 
-- **Credit Limit:**
-  - `creditLimit = sum(tile.price)` across all properties the player currently owns (streets, stations/railroads, utilities).
-  - `availableCredit = Math.max(0, creditLimit - player.bankPrincipalOwed)`
-- **Collateral Stripping Allowed:**
-  - Players may freely sell/trade properties to other players, or sell **unimproved (`buildings === 0`)** deeds back to the Bank at `Math.floor(tile.price * bankBuybackRate)` (default `0.50`, configurable in lobby).
-  - Doing so immediately recalculates `creditLimit`. If `player.bankPrincipalOwed > creditLimit`, no forced repayment occurs—`availableCredit` simply becomes `0`.
-- **Borrowing & 10% Flat Interest:**
-  - On their turn or during a debt check, a player may borrow an integer `principal` where `1 <= principal <= Math.min(availableCredit, bank.operatingReserve)`.
-  - `principal` is paid **100% from `bank.operatingReserve`** (never from `marketBackingPool`).
-  - Flat interest fee is added immediately: `interestFee = Math.ceil(principal * 0.10)`.
-  - `player.bankPrincipalOwed += principal`
-  - `player.bankInterestOwed += interestFee`
-- **Repayment (No Deadline & Anti-Exploit Isolation):**
-  - On their turn, a player may repay any integer amount `R` up to `player.bankPrincipalOwed + player.bankInterestOwed`.
-  - Repayments always pay **`bankInterestOwed` first**, then **`bankPrincipalOwed`**:
-    - **Interest repaid (`interestPaid`):** treated as normal Bank revenue (50% `operatingReserve`, 50% `marketBackingPool`).
-    - **Principal repaid (`principalPaid`):** returns **100% to `operatingReserve`** and **0% to `marketBackingPool`**, eliminating wash-borrowing stock-pump exploits.
-- **Classic Mortgaging:** Disabled by default (`allowClassicMortgage: false`) since Bank loans and deed sell-back replace it.
+- A loan can name one property the borrower owns as a guarantee (`collateralTileId`).
+- Until the loan is fully repaid, that property cannot be sold, traded or promised to anyone else. Its owner still collects rent and may build on it. It still counts towards their Bank credit limit.
+- If the borrower goes bankrupt, the lender gets the property, without buildings, and the rest of the loan is written off.
 
----
+## 7. Trades
 
-## 6. Twist 3B — Player-to-Player (P2P) Loans (0% Interest, No Deadline)
+- Players may trade cash, properties and Get Out of Jail Free cards. Both must agree.
+- **[Added]** Buildings stay on a property when it is traded, since every tile is independent.
+- **[Added]** Loan and trade offers can be made at any time except during an auction. They are checked again when accepted, and they expire when the turn ends. A new offer replaces your earlier one of the same kind to the same player.
 
-- Any player may offer an integer cash loan `X` (`1 <= X <= lender.cash`) to another player.
-- Requires mutual acceptance from both lender and borrower.
-- Strictly **0% interest** and **no deadline**.
-- Recorded in the global `p2pLoans` ledger: `{ id, lenderId, borrowerId, remainingAmount }`.
-- The borrower may repay partial or full integer amounts to the lender on their turn.
-- **Default Risk:** If a borrower goes bankrupt, all unpaid P2P debts they owe are written off (the lender absorbs the loss). Any P2P loans owed *to* a bankrupt player are handled cleanly during bankruptcy resolution (written off or cleared since the bankrupt player exits).
+## 8. Debt and bankruptcy
 
----
+- A player who owes more than their cash enters a **debt check**. They may sell shares, buildings or deeds, borrow from the Bank, or agree loans and trades with other players.
+- **[Added]** During a debt check, the debtor cannot lend money, repay loans, build or buy shares, and can only make trades that bring in cash. If several players owe money at once, none of them can build until they have paid. Everyone else can.
+- **[Added]** Rescue options (approved extra): the engine lists every way the player can raise cash alone and the most it adds up to. Bankruptcy is refused while that total covers the debt, so nobody goes bankrupt by missing an option. On the same screen they can ask another player for exactly what is missing, and online the others can offer it.
+- If they still cannot pay, they are bankrupt. **[Added]** Then, in this order:
+  1. Their shares and buildings are sold to the Bank at normal rates.
+  2. Lenders of secured loans take the promised properties. All other player loans **they owe** are written off, and the lender takes the loss.
+  3. **If they owed a player:** that player gets their cash, properties and jail cards, and takes over loans owed **to** them. If the new owner is the borrower, that loan is cancelled.
+  4. **If they owed the Bank:** their cash goes to the Bank as income, their properties become unowned, their jail cards return to the decks, and loans owed **to** them are cancelled.
+  5. Any debt they still owe the Bank is written off.
 
-## 7. Standard Movement, Jail, & Bankruptcy Rules
+### 8.1 Players who leave (approved by the game owner)
 
-- **Turn Loop:** Roll 2d6 → move clockwise around the 40-tile board → resolve landing (buy unowned property, pay rent, pay tax, draw Chance/Community Chest, Free Parking, Go to Jail) → optional actions (build on current street if owned, trade, buy/sell stock, borrow/repay Bank loans, offer/repay P2P loans, sell buildings/deeds) → end turn.
-- **Doubles & Jail:** Rolling doubles grants another roll; 3 consecutive doubles sends the player directly to Jail. Getting out of Jail: roll doubles (up to 3 turns), pay `€50` fine (normal Bank inflow: 50/50 split), or use a "Get Out of Jail Free" card.
-- **Passing GO:** Crossing or landing on GO awards `goSalary` (`€200` in placeholder data, defined in `data/bank.json`) from the Bank (outflow).
-- **Debt Resolution & Bankruptcy:**
-  - When a player owes more than their liquid cash, the game enters a `DEBT_RESOLUTION` state where the debtor can raise funds (liquidate shares, take Bank loans within available credit, sell buildings, sell unimproved deeds back to Bank, or receive P2P loans / trades).
-  - If the debtor cannot or chooses not to cover the debt, they declare bankruptcy:
-    - Remaining cash and assets transfer to the creditor (if owed to another player, properties transfer at their current unimproved state or buildings liquidated first; if owed to the Bank, properties return unowned to the Bank and remaining cash enters normal Bank inflow).
-    - Player's remaining shares are liquidated to `marketBackingPool` -> creditor (if player) or burned/absorbed cleanly so money conservation holds.
-    - Unpaid P2P debts owed *by* the bankrupt player are written off.
+- In an online game, the host can remove a player who is **offline**, at any moment. While the host is offline, the first connected player stands in for them. The host gets the role back on return.
+- The removed player is out for good and cannot come back into that game. They are treated as bankrupt (the numbered steps in section 8): to the Bank, or to the player they owe at that moment. So lenders of secured loans get the promised properties, and loans other players owe them are cancelled unless a player takes them over.
+- A debt that someone owed **to** the removed player at that moment is cancelled.
+- If it was their turn, the turn passes on. A purchase or auction in that turn stops, and the property stays unowned.
+- If they were bidding in someone else's auction, it goes on without them. If they had the highest bid, the auction starts again. If only two players are left, it stops and the property stays unowned.
+- A removal does not count for `firstBankruptcy`. If only one player is left, the game ends and that player wins.
 
----
+## 9. Standard rules used where the brief is silent **[Added]**
 
-## 8. Game End Triggers & Winner Calculation
+- **Doubles:** roll again. Three doubles in a row sends you to jail.
+- **Unowned property:** buy it at its price. If you decline, it is auctioned to the other players. Bidding goes round the table from the next player. Bids start at €1, and a player who passes is out.
+  - The player who sends a property to auction cannot bid on it (decided by the game owner).
+  - With only two players left in the game there are no auctions (decided by the game owner). A property that is not bought stays with the Bank at its full price, until someone lands on it.
+- **Stations:** rent is €25, €50, €100 or €200 for 1 to 4 owned.
+- **Utilities:** rent is 4 × the dice with one owned, 10 × with both.
+- **Jail:** leave by rolling doubles, paying €50 or using a card. After three failed rolls you must pay. You still collect rent, and you do not collect GO on the way in.
+- **Taxes:** Income Tax is a flat €200 and Luxury Tax is €100.
+- **Free Parking:** nothing happens.
+- **Cards:** drawn from the top and returned to the bottom. A Get Out of Jail Free card stays out until it is used.
 
-- **Configurable Lobby End Triggers:**
-  - `turnLimit` (e.g., 30 full rounds)
-  - `timeLimitMinutes` (elapsed match clock)
-  - `firstBankruptcy` (game ends as soon as any player goes bankrupt)
-  - `lastPlayerStanding` (classic elimination until 1 solvent player remains)
-- **Final Net Worth Formula:**
-  - `totalBankDebt = player.bankPrincipalOwed + player.bankInterestOwed`
-  - `netP2PBalance = sum(p2pLoans where lenderId === player.id) - sum(p2pLoans where borrowerId === player.id)`
-  - `netWorth = player.cash + Math.floor(player.shares * sharePrice) + sum(ownedTile.price) + sum(buildings * houseCost) - totalBankDebt + netP2PBalance`
-- **Winner & Tie-Breakers:**
-  1. Highest `netWorth`
-  2. Highest liquid `cash`
-  3. Lowest `totalBankDebt`
+## 10. Game end and winner
 
----
+End trigger, chosen in the lobby: `turnLimit`, `timeLimitMinutes`, `firstBankruptcy` or `lastPlayerStanding`.
+**[Added]** When a turn or time limit is reached, the current round is finished first, so everyone gets the same number of turns.
 
-## 9. Approved Optional UX Enhancements (Strict Scope)
+```
+totalBankDebt = bankPrincipalOwed + bankInterestOwed
+netP2PBalance = loans owed to the player - loans the player owes
+netWorth = cash
+         + floor(shares × sharePrice)
+         + sum(price of owned properties)
+         + sum(building levels × houseCost)
+         - totalBankDebt
+         + netP2PBalance
+```
 
-The following quality-of-life features were explicitly approved by the project owner. They are **pure UI/visibility helpers** and must never alter any economic rule or formula above:
+The highest `netWorth` wins. Ties are broken by the most cash, then the lowest `totalBankDebt`. In `lastPlayerStanding`, the last player left wins. **[Added]** Players still tied share the win. Bankrupt players cannot win.
 
-1. **Live Net Worth Tracker & Stock Movement Pulse:** Real-time display of each player's calculated `netWorth` alongside the live `sharePrice` and subtle directional movement indicators when inflows/outflows move the market.
-2. **Guided "Debt Rescue" Screen:** Unified modal during `DEBT_RESOLUTION` showing the exact Euro shortfall and surfacing all legal rescue actions (sell shares, borrow from Bank, sell buildings/deeds, request P2P loan) in one view.
-3. **Turn Activity Feed with Market Impact Tags:** Scrollable play-by-play log of game actions annotated with compact tags whenever an event moves `sharePrice` up or down.
+The same ranking is shown during the game, and opening a player shows what their net worth is made of. The final score shows this for everyone, with the reason the game ended. A timed game shows the time left. Online, that follows the server's clock, so it is the same on every screen.
 
----
+## 11. Lobby defaults
 
-## 10. Data File Schemas (`/data`)
+| Setting | Default | Allowed |
+|---|---|---|
+| End trigger | `turnLimit`, 30 rounds | any trigger in section 10 |
+| `bankBuybackRate` | 0.50 | 0 to 0.50 |
+| `allowBuildOnPurchaseTurn` | true | true / false |
+| `allowClassicMortgage` | false | false (not built) |
 
-All placeholder Euro data lives in `data/` and can be replaced directly with physical board transcriptions without modifying engine code:
+Before the game starts, each player can change their name and pick a piece and a color. No two players can have the same one, and anyone who does not pick gets a free one. None of this changes the rules.
 
-- `data/bank.json`: Currency symbol (`€`), starting cash per player, GO salary, Jail fine, bill denominations & counts, finite house/hotel counts, anchor shares (`100`), reserve split ratio (`0.90` / `0.10`), default buyback rate (`0.50`), and loan interest rate (`0.10`).
-- `data/board.json`: Ordered array of 40 tiles (`id: 0..39`) with `type` (`go`, `street`, `station`, `utility`, `tax`, `chance`, `community_chest`, `jail`, `free_parking`, `go_to_jail`), names, color groups, prices, rent schedules (`[base, 1h, 2h, 3h, 4h, hotel]`), and `houseCost`.
-- `data/cards.json`: `chance` and `communityChest` decks with structured deterministic card effects (`collect`, `pay`, `move_to`, `move_relative`, `nearest_station`, `nearest_utility`, `go_to_jail`, `get_out_of_jail_free`, `repairs`, `pay_each_player`, `collect_from_each_player`).
+- **Pieces:** ship, dog, rider on a horse, car, sleigh, rocket, hot-air balloon and T. rex.
+- **Colors:** red, blue, green, orange, purple, teal, pink and brown.
+
+This page also shows where all the money will be at the start (section 2).
+
+## 12. Approved extras
+
+- **Secured player loans:** section 6.1.
+- **History:** everything that happens is recorded as one line, such as "Anna bought Paris for €400". If it moved the share price by 1 cent or more, the line says how far. The latest 200 lines are kept.
+- **Rescue screen:** section 8.
+- **From the first version of the game on GitHub** (merged at the game owner's request): the full history, the ranking during the game, the countdown, the detailed final score, the money at the start, colors and new names in the waiting room, asking for a loan on the rescue screen, a famous street for each city, and the hosting files. Where the two versions had different rules, the rules in this file count.
+
+Any other new rule, mechanic or major feature needs a clear "yes" from the game owner first.

@@ -1,5 +1,9 @@
 node_modules
 dist
-dist-ssr
+# Running online games, with players' secret seat tokens
+saves
 *.local
-.DS_Store
+.env
+.env.*
+*.log
+.claude/settings.local.json
