@@ -141,6 +141,24 @@ describe('proof 2: the market can always pay everyone', () => {
     }
   });
 
+  it('lets everyone trade shares at any time, also during the turn of someone else', () => {
+    let game = act(newGame(), 'ben', { type: 'buyShares', amount: 200 });
+    expect(game.state).toMatchObject({ currentPlayerId: 'anna', mustRoll: true, phase: { type: 'turn' } });
+    game = rollOnto(game, 'paris');
+    game = act(game, 'cleo', { type: 'buyShares', amount: 100 });
+    game = act(game, 'ben', { type: 'sellShares', shares: 'all' });
+    expect(game.state.phase).toEqual({ type: 'buyDecision', tileId: 'paris' });
+    expect(['ben', 'cleo'].map((id) => cash(game, id))).toEqual([1500, 1400]);
+
+    // During an auction, but not with the money for the highest bid.
+    game = act(act(game, 'anna', { type: 'declineProperty' }), 'ben', { type: 'bid', amount: 1000 });
+    expect(() => act(game, 'ben', { type: 'buyShares', amount: 501 })).toThrow('keep €1,000');
+    game = act(act(game, 'ben', { type: 'buyShares', amount: 500 }), 'cleo', { type: 'passBid' });
+    expect(game.state.holdings.paris!.ownerId).toBe('ben');
+    expect(cash(game, 'ben')).toBe(0);
+    assertInvariants(game);
+  });
+
   it('pauses buying when the pool is empty instead of dividing by zero', () => {
     const game = withState(newGame(), (s) => { s.bank.marketBackingPool = 0; });
     expect(() => act(game, 'anna', { type: 'buyShares', amount: 100 })).toThrow('paused');

@@ -12,6 +12,14 @@ export function requireCash(player: Player, amount: number): void {
   if (player.cash < amount) throw new RuleError(`${player.name} does not have ${euro(amount)} in cash.`);
 }
 
+/** For what players may do at any time: not with money that they owe or have bid. `doing` is such as "build". */
+export function requireFreeCash({ debts, phase }: GameState, player: Player, amount: number, doing: string): void {
+  if (debts.some((debt) => debt.debtorId === player.id)) throw new RuleError(`Pay what you owe before you ${doing}.`);
+  if (phase.type === 'auction' && phase.highBidderId === player.id && player.cash < amount + phase.highBid) {
+    throw new RuleError(`You have the highest bid, so keep ${euro(phase.highBid)} for it.`);
+  }
+}
+
 // The text of a payment goes into the history.
 
 /** Bank income: half to each bucket. The operating reserve gets the odd euro. */
@@ -52,9 +60,11 @@ export function payGoSalary({ data, state }: Game, player: Player): void {
   state.bank.emergencyIssued += missing;
 }
 
+/** Players can trade shares at any time. */
 export function buyShares(state: GameState, player: Player, amount: number): void {
   requireWhole(amount);
   requireCash(player, amount);
+  requireFreeCash(state, player, amount, 'buy shares');
   const pool = state.bank.marketBackingPool;
   if (pool === 0) throw new RuleError('Share buying is paused because the market pool is empty.');
   const newShares = (amount * totalShares(state)) / pool;

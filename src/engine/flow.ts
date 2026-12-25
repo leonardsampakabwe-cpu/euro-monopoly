@@ -49,11 +49,6 @@ export function settleDebts(game: Game): void {
     isNew = true;
   }
   if (state.phase.type === 'debt') state.phase = { type: 'turn' };
-  if (state.moveAfterDebts !== null) {
-    const spaces = state.moveAfterDebts;
-    state.moveAfterDebts = null;
-    moveForward(game, spaces, 'landed on');
-  }
 }
 
 export function payDebt(game: Game, player: Player): void {
@@ -215,11 +210,11 @@ export function rollDice(game: Game): void {
       record(state, player.id, `${player.name} ${rolled} and ${state.mustRoll ? 'stays in jail' : 'has to pay to leave jail'}`);
       if (state.mustRoll) return;
       owe(state, player, null, data.bank.jailFine, 'the jail fine');
-      state.moveAfterDebts = total;
+    } else {
+      record(state, player.id, `${player.name} ${rolled} and left jail`);
     }
-    leaveJail(player);
-    if (isDouble) moveForward(game, total, `${rolled}, left jail and landed on`);
-    else settleDebts(game);
+    leaveJail(state, player);
+    settleDebts(game);
     return;
   }
 
@@ -232,9 +227,12 @@ export function rollDice(game: Game): void {
   moveForward(game, total, `${rolled} and landed on`);
 }
 
-function leaveJail(player: Player): void {
+/** Opens the door, however the player got out. They stay on the jail tile, and move on their next turn. */
+function leaveJail(state: GameState, player: Player): void {
   player.inJail = false;
   player.failedJailRolls = 0;
+  state.leftJail = true;
+  state.mustRoll = false;
 }
 
 function requireJailBeforeRoll(state: GameState, player: Player): void {
@@ -244,7 +242,9 @@ function requireJailBeforeRoll(state: GameState, player: Player): void {
 export function payJailFine({ data, state }: Game, player: Player): void {
   requireJailBeforeRoll(state, player);
   payBank(state, player, data.bank.jailFine, `${player.name} paid ${euro(data.bank.jailFine)} (the jail fine)`);
-  leaveJail(player);
+  // The dice on the board did not open the door.
+  state.lastRoll = null;
+  leaveJail(state, player);
 }
 
 export function useJailCard(game: Game, player: Player): void {
@@ -252,7 +252,8 @@ export function useJailCard(game: Game, player: Player): void {
   const cardId = player.jailCards.shift();
   if (cardId === undefined) throw new RuleError('You do not have a Get Out of Jail Free card.');
   returnJailCard(game, cardId);
-  leaveJail(player);
+  game.state.lastRoll = null;
+  leaveJail(game.state, player);
   record(game.state, player.id, `${player.name} used a card to leave jail`);
 }
 
@@ -414,14 +415,12 @@ function closeAccounts(game: Game, player: Player, creditorId: string | null, wh
   player.bankrupt = true;
   state.offers = state.offers.filter((offer) => offer.fromId !== player.id && offer.toId !== player.id);
   state.debts = state.debts.filter((debt) => debt.debtorId !== player.id && debt.creditorId !== player.id);
-  if (player.id === state.currentPlayerId) state.moveAfterDebts = null;
 }
 
 function finishGame(game: Game): void {
   const { state } = game;
   state.debts = [];
   state.offers = [];
-  state.moveAfterDebts = null;
   state.mustRoll = false;
   state.priceHistory.push(sharePrice(state));
   const winners = standings(game).filter((entry) => entry.rank === 1);
@@ -446,6 +445,7 @@ export function nextTurn(game: Game, now: number): void {
   state.currentPlayerId = next.id;
   state.turnNumber += 1;
   state.mustRoll = true;
+  state.leftJail = false;
   state.doublesInARow = 0;
   state.offers = [];
   state.phase = { type: 'turn' };

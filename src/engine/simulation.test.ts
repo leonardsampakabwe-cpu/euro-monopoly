@@ -17,7 +17,11 @@ function randomMove(game: Game, random: { randomSeed: number }): [string, Move] 
   const upTo = (max: number) => 1 + randomInt(random, Math.max(1, max));
   const chance = (percent: number) => randomInt(random, 100) < percent;
 
-  // Building does not wait for anyone's turn.
+  // Building and shares do not wait for anyone's turn.
+  if (chance(4)) {
+    const trader = pick(activePlayers(state))!;
+    return [trader.id, chance(50) ? { type: 'buyShares', amount: upTo(trader.cash) } : { type: 'sellShares', shares: 'all' }];
+  }
   if (chance(8)) {
     const builder = pick(activePlayers(state))!;
     const tile = pick(propertiesOf(game, builder.id));
@@ -98,7 +102,9 @@ describe('random full games', () => {
         }
         moves++;
         seen.add(move.type === 'build' ? `build during ${phase.type}` : move.type);
-        if (move.type === 'build' && playerId !== currentPlayerId) seen.add('build in the turn of someone else');
+        if (['build', 'buyShares', 'sellShares'].includes(move.type) && playerId !== currentPlayerId) {
+          seen.add(`${move.type} in the turn of someone else`);
+        }
         if (game.state.p2pLoans.some((loan) => loan.collateralTileId)) seen.add('secured loan');
         if (game.state.bank.emergencyIssued > 0) seen.add('printed GO money');
         for (const player of game.state.players) {
@@ -112,9 +118,11 @@ describe('random full games', () => {
     // Proves the random games really reached every part of the rules.
     expect([...seen].sort()).toEqual([
       'acceptOffer', 'bid', 'borrow', 'build during auction', 'build during buyDecision', 'build during debt', 'build during turn',
-      'build in the turn of someone else', 'buyProperty', 'buyShares', 'cancelOffer', 'declareBankruptcy', 'declineProperty', 'endTurn',
+      'build in the turn of someone else', 'buyProperty', 'buyShares',
+      'buyShares in the turn of someone else', 'cancelOffer', 'declareBankruptcy', 'declineProperty', 'endTurn',
       'offerLoan', 'offerTrade', 'passBid', 'payDebt', 'payJailFine', 'printed GO money', 'repayBank', 'repayPlayer', 'rollDice',
-      'secured loan', 'sellBuildings', 'sellDeed', 'sellShares', 'stripped collateral', 'useJailCard',
+      'secured loan', 'sellBuildings', 'sellDeed', 'sellShares',
+      'sellShares in the turn of someone else', 'stripped collateral', 'useJailCard',
     ]);
   }, 300_000);
 

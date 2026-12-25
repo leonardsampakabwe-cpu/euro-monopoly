@@ -88,7 +88,7 @@ export function createGame(data: GameData, options: NewGame): Game {
     lastCardId: null,
     phase: { type: 'turn' },
     debts: [],
-    moveAfterDebts: null,
+    leftJail: false,
     bank: {
       operatingReserve,
       marketBackingPool,
@@ -162,9 +162,13 @@ function perform(game: Game, action: Action, now: number): void {
       duringTurn();
       allow(!state.mustRoll, 'You still have to roll.');
       return nextTurn(game, now);
-    // Does not wait for anyone's turn.
+    // These do not wait for anyone's turn.
     case 'build':
       return build(game, player, action.tileId, action.levels);
+    case 'buyShares':
+      return buyShares(state, player, action.amount);
+    case 'sellShares':
+      return sellShares(state, player, action.shares);
 
     case 'buyProperty':
     case 'declineProperty':
@@ -176,9 +180,6 @@ function perform(game: Game, action: Action, now: number): void {
       allow(phase.type === 'auction' && phase.bidders[0] === player.id, 'It is not your turn to bid.');
       return action.type === 'bid' ? bid(game, player, action.amount) : passBid(game);
 
-    case 'buyShares':
-      duringOwnTurn();
-      return buyShares(state, player, action.amount);
     case 'repayBank':
       duringOwnTurn();
       return repayBank(state, player, action.amount);
@@ -186,9 +187,6 @@ function perform(game: Game, action: Action, now: number): void {
       duringOwnTurn();
       return repayPlayer(state, player, action.loanId, action.amount);
 
-    case 'sellShares':
-      whenRaisingCash();
-      return sellShares(state, player, action.shares);
     case 'borrow':
       whenRaisingCash();
       return borrow(game, player, action.amount);

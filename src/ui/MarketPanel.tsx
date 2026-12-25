@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { activePlayers, playerById, sharePrice, shareValue, totalShares } from '../engine';
 import { euro, euroCents, shareCount } from './format';
 import { PriceMove } from './History';
-import { AmountForm, Button, PlayerDot, Row } from './parts';
+import { AmountForm, Button, Field, inputClass, PlayerDot, Row } from './parts';
 import { PriceChart } from './PriceChart';
 import { viewerOf, whyNot, type Session } from './session';
 
@@ -12,7 +12,11 @@ const QUICK = [100, 250, 500];
 export function MarketPanel({ session }: { session: Session }) {
   const { game } = session;
   const { state } = game;
-  const viewer = playerById(state, viewerOf(session));
+  // On a shared screen everyone can trade, starting with the player who has to act.
+  const viewerId = viewerOf(session);
+  const [chosen, setChosen] = useState({ viewerId, traderId: viewerId });
+  const traderId = chosen.viewerId === viewerId ? chosen.traderId : viewerId;
+  const viewer = playerById(state, traderId);
   const price = sharePrice(state);
   const value = shareValue(state, viewer.shares);
   const [buying, setBuying] = useState('');
@@ -35,6 +39,18 @@ export function MarketPanel({ session }: { session: Session }) {
       <PriceChart prices={prices} />
 
       <div className="space-y-4">
+        {session.meId === null && (
+          <Field label="Who buys or sells?">
+            {(id) => (
+              <select
+                id={id} className={inputClass} value={viewer.id}
+                onChange={(event) => { setChosen({ viewerId, traderId: event.target.value }); setBuying(''); setSelling(''); }}
+              >
+                {activePlayers(state).map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
+              </select>
+            )}
+          </Field>
+        )}
         <p>{viewer.name}: <strong>{shareCount(viewer.shares)} shares</strong>, worth {euro(value)}</p>
         <AmountForm
           label="Buy shares" action="Buy" value={buying} onChange={setBuying} max={buyProblem ? 0 : viewer.cash} quick={QUICK}
@@ -49,6 +65,7 @@ export function MarketPanel({ session }: { session: Session }) {
         <Button disabled={!!sellProblem} onClick={() => session.send(viewer.id, { type: 'sellShares', shares: 'all' })}>
           Sell all for {euro(value)}
         </Button>
+        {state.phase.type !== 'gameOver' && <p className="text-sm text-muted">You can trade shares at any time, even when it is not your turn.</p>}
       </div>
 
       <dl className="border-t border-line pt-3">

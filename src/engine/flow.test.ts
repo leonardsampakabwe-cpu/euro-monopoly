@@ -46,16 +46,20 @@ describe('turns, dice and jail', () => {
     expect(game.state.mustRoll).toBe(false);
   });
 
-  it('leaves jail on doubles without an extra roll', () => {
-    const jailed = act(rollOnto(newGame(['anna', 'ben']), 'go-to-jail'), 'anna', { type: 'endTurn' });
-    let game = act(rollOnto(jailed, 'free-parking'), 'ben', { type: 'endTurn' });
-    expect(cash(game, 'anna')).toBe(1500);
-    game = roll(game, [5, 5]);
-    expect(playerById(game.state, 'anna')).toMatchObject({ inJail: false, position: positionOf('free-parking') });
-    expect(game.state.mustRoll).toBe(false);
+  it('opens the jail with doubles on any of the three chances, and moves the player on their next turn', () => {
+    const jailed = inJail(newGame(['anna', 'ben']));
+    for (const game of [jailed, roll(jailed, [1, 2]), roll(roll(jailed, [1, 2]), [4, 1])]) {
+      let out = roll(game, [5, 5]);
+      expect(playerById(out.state, 'anna')).toMatchObject({ inJail: false, cash: 1500, position: positionOf('jail') });
+      expect(out.state).toMatchObject({ currentPlayerId: 'anna', mustRoll: false, leftJail: true, phase: { type: 'turn' } });
+      expect(() => act(out, 'anna', { type: 'rollDice' })).toThrow('already rolled');
+      out = act(rollOnto(act(out, 'anna', { type: 'endTurn' }), 'free-parking'), 'ben', { type: 'endTurn' });
+      expect(out.state).toMatchObject({ currentPlayerId: 'anna', mustRoll: true, leftJail: false });
+      expect(playerById(roll(out, [4, 6]).state, 'anna').position).toBe(positionOf('free-parking'));
+    }
   });
 
-  it('gives three chances to roll doubles in the same turn, then charges the fine and moves', () => {
+  it('gives three chances to roll doubles in the same turn, then charges the fine', () => {
     let jailed = roll(inJail(newGame()), [1, 2]);
     expect(playerById(jailed.state, 'anna')).toMatchObject({ inJail: true, cash: 1500, position: positionOf('jail') });
     expect(jailed.state).toMatchObject({ currentPlayerId: 'anna', turnNumber: 1, mustRoll: true });
@@ -64,21 +68,15 @@ describe('turns, dice and jail', () => {
     expect(playerById(jailed.state, 'anna')).toMatchObject({ inJail: true, cash: 1500 });
 
     const game = roll(jailed, [1, 3]);
-    expect(playerById(game.state, 'anna')).toMatchObject({ inJail: false, cash: 1450, position: 14 });
-    expect(game.state.phase).toEqual({ type: 'buyDecision', tileId: 'prague' });
-    expect(game.state.mustRoll).toBe(false);
+    expect(playerById(game.state, 'anna')).toMatchObject({ inJail: false, cash: 1450, position: positionOf('jail') });
+    expect(game.state).toMatchObject({ mustRoll: false, leftJail: true, phase: { type: 'turn' } });
+    expect(act(game, 'anna', { type: 'endTurn' }).state.currentPlayerId).toBe('ben');
 
     const broke = roll(setCash(give(jailed, 'anna', { riga: 0 }), 'anna', 20), [1, 3]);
     expect(broke.state.phase.type).toBe('debt');
-    expect(playerById(broke.state, 'anna').position).toBe(positionOf('jail'));
     const paid = act(act(broke, 'anna', { type: 'sellDeed', tileId: 'riga' }), 'anna', { type: 'payDebt' });
-    expect(playerById(paid.state, 'anna')).toMatchObject({ cash: 0, position: 14 });
-  });
-
-  it('leaves jail on any of the three chances', () => {
-    const game = roll(roll(roll(inJail(newGame()), [1, 2]), [4, 1]), [5, 5]);
-    expect(playerById(game.state, 'anna')).toMatchObject({ inJail: false, cash: 1500, position: positionOf('free-parking') });
-    expect(game.state.mustRoll).toBe(false);
+    expect(playerById(paid.state, 'anna')).toMatchObject({ inJail: false, cash: 0, position: positionOf('jail') });
+    expect(paid.state).toMatchObject({ mustRoll: false, phase: { type: 'turn' } });
   });
 
   it('starts every turn in jail with three chances', () => {
@@ -90,21 +88,27 @@ describe('turns, dice and jail', () => {
     expect(playerById(game.state, 'ben')).toMatchObject({ inJail: true, cash: 1500, failedJailRolls: 1 });
   });
 
-  it('lets a player pay or use a card before any roll in jail, and then rolls as usual', () => {
+  it('lets a player pay or use a card before any roll in jail, and move on their next turn', () => {
     const jailed = holdCard(inJail(newGame()), 'anna');
     for (const game of [jailed, roll(jailed, [1, 2]), roll(roll(jailed, [1, 2]), [4, 1])]) {
       const paid = act(game, 'anna', { type: 'payJailFine' });
       expect(playerById(paid.state, 'anna')).toMatchObject({ inJail: false, cash: 1450, jailCards: ['ch-jail-free'] });
       const free = act(game, 'anna', { type: 'useJailCard' });
       expect(playerById(free.state, 'anna')).toMatchObject({ inJail: false, cash: 1500, jailCards: [] });
-      for (const out of [paid, free]) expect(roll(out, [2, 2]).state).toMatchObject({ mustRoll: true, doublesInARow: 1 });
+      for (const out of [paid, free]) {
+        expect(out.state).toMatchObject({ currentPlayerId: 'anna', mustRoll: false, leftJail: true });
+        expect(playerById(out.state, 'anna').position).toBe(positionOf('jail'));
+        expect(() => act(out, 'anna', { type: 'rollDice' })).toThrow('already rolled');
+        expect(act(out, 'anna', { type: 'endTurn' }).state).toMatchObject({ currentPlayerId: 'ben', leftJail: false });
+      }
     }
   });
 
   it('takes a used card back into its deck, so it works once', () => {
     const used = act(holdCard(inJail(newGame()), 'anna'), 'anna', { type: 'useJailCard' });
     expect(used.state.decks.chance.at(-1)).toBe('ch-jail-free');
-    expect(() => act(inJail(used), 'anna', { type: 'useJailCard' })).toThrow('do not have a Get Out of Jail Free card');
+    const again = withState(inJail(used), (state) => { state.mustRoll = true; });
+    expect(() => act(again, 'anna', { type: 'useJailCard' })).toThrow('do not have a Get Out of Jail Free card');
   });
 
   it('lets players sell the card for any price, also to someone in jail', () => {
@@ -311,7 +315,8 @@ describe('debt, rescue options and bankruptcy', () => {
     expect(game.state.phase.type).toBe('debt');
     expect(game.state.debts[0]).toMatchObject({ debtorId: 'anna', creditorId: 'ben', amount: 2000, reason: 'rent for Paris' });
     expect(() => act(game, 'anna', { type: 'endTurn' })).toThrow('right now');
-    expect(() => act(game, 'anna', { type: 'buyShares', amount: 10 })).toThrow('own turn');
+    expect(() => act(game, 'anna', { type: 'buyShares', amount: 10 })).toThrow('Pay what you owe');
+    expect(cash(act(game, 'cleo', { type: 'buyShares', amount: 10 }), 'cleo')).toBe(1490);
     expect(() => act(give(game, 'anna', { riga: 0 }), 'anna', { type: 'build', tileId: 'riga', levels: 1 })).toThrow('Pay what you owe');
     expect(act(give(game, 'cleo', { riga: 0 }), 'cleo', { type: 'build', tileId: 'riga', levels: 1 }).state.phase.type).toBe('debt');
     expect(() => act(game, 'anna', { type: 'payDebt' })).toThrow('does not have €2,000');

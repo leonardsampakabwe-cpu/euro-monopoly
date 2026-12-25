@@ -76,7 +76,7 @@ No bucket and no player's cash is ever negative.
 - **Buying** with a whole amount `X`: `X` moves from the player to `marketBackingPool`, and the player gets `X / sharePrice` shares. The price does not change.
 - **Selling** `S` shares: the player gets `floor(S × sharePrice)` and the shares are destroyed. The remainder stays in the pool. **[Added]** The payout is also capped at the pool balance, to guard against decimal rounding. A tiny correction (0.000000001) keeps decimal noise from costing a player €1, so buying and selling straight away returns the same money.
 - **[Added]** Shares worth less than €1 in total cannot be sold.
-- Players trade on their own turn before ending it. They may also sell during a debt check.
+- Players may buy and sell at any time, also on someone else's turn (decided by the game owner). **[Added]** Buying has the same two limits as building: pay what you owe first, and keep the money for a highest bid. Selling is always allowed.
 - **[Added]** Buying is paused while `marketBackingPool` is €0, because the price would be zero. It reopens when money flows back in.
 
 **Solvency invariant:** if all players sell all their shares, in any order, every payout is made in full and `marketBackingPool` never drops below €0.
@@ -118,7 +118,7 @@ No bucket and no player's cash is ever negative.
 ## 8. Debt and bankruptcy
 
 - A player who owes more than their cash enters a **debt check**. They may sell shares, buildings or deeds, borrow from the Bank, or agree loans and trades with other players.
-- **[Added]** During a debt check, the debtor cannot lend money, repay loans, build or buy shares, and can only make trades that bring in cash. If several players owe money at once, none of them can build until they have paid. Everyone else can.
+- **[Added]** During a debt check, the debtor cannot lend money, repay loans, build or buy shares, and can only make trades that bring in cash. If several players owe money at once, none of them can build or buy shares until they have paid. Everyone else can.
 - **[Added]** Rescue options (approved extra): the engine lists every way the player can raise cash alone and the most it adds up to. Bankruptcy is refused while that total covers the debt, so nobody goes bankrupt by missing an option. On the same screen they can ask another player for exactly what is missing, and online the others can offer it.
 - If they still cannot pay, they are bankrupt. **[Added]** Then, in this order:
   1. Their shares and buildings are sold to the Bank at normal rates.
@@ -144,7 +144,7 @@ No bucket and no player's cash is ever negative.
   - With only two players left in the game there are no auctions (decided by the game owner). A property that is not bought stays with the Bank at its full price, until someone lands on it.
 - **Stations:** rent is €25, €50, €100 or €200 for 1 to 4 owned.
 - **Utilities:** rent is 4 × the dice with one owned, 10 × with both.
-- **Jail** (decided by the game owner): on your turn you have three chances to roll doubles. Doubles get you out and move you, but do not give an extra roll. Before each roll you can also pay €50 or use a Get Out of Jail Free card, and then you roll as usual. After three rolls without doubles you have to pay €50, and you move by the last roll. You still collect rent, and you do not collect GO on the way in.
+- **Jail** (decided by the game owner): on your turn you have three chances to roll doubles. Before each roll you can also pay €50 or use a Get Out of Jail Free card. After three rolls without doubles you have to pay €50. Doubles, the €50 and the card all do the same: they only get you out. You stay on the jail tile, do not roll again, and move on your next turn. You still collect rent, and you do not collect GO on the way in.
 - **Taxes:** Income Tax is a flat €200 and Luxury Tax is €100.
 - **Free Parking:** nothing happens.
 - **Cards:** drawn from the top and returned to the bottom. A Get Out of Jail Free card stays with the player until it is used. It works once, and then goes back to the bottom of its own deck. Until then its owner can sell it to another player at any price (section 7).

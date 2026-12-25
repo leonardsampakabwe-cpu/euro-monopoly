@@ -55,10 +55,10 @@ describe('the history', () => {
     expect(linesOf(jailed)).toEqual(['anna rolled 1 and 2 and landed on Go to Jail', 'anna went to jail']);
     const waiting = withState(jailed, (state) => { state.mustRoll = true; });
     expect(since(waiting, roll(waiting, [1, 2]))).toEqual(['anna rolled 1 and 2 and stays in jail']);
-    expect(since(waiting, roll(waiting, [5, 5]))).toEqual(['anna rolled 5 and 5, left jail and landed on Free Parking']);
+    expect(since(waiting, roll(waiting, [5, 5]))).toEqual(['anna rolled 5 and 5 and left jail']);
     const lastTry = withState(waiting, (state) => { playerById(state, 'anna').failedJailRolls = 2; });
     expect(since(lastTry, roll(lastTry, [4, 6]))).toEqual([
-      'anna rolled 4 and 6 and has to pay to leave jail', 'anna paid €50 (the jail fine)', 'anna landed on Free Parking',
+      'anna rolled 4 and 6 and has to pay to leave jail', 'anna paid €50 (the jail fine)',
     ]);
   });
 

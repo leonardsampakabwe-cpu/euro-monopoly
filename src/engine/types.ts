@@ -131,8 +131,8 @@ export interface GameState {
   lastCardId: string | null;
   phase: Phase;
   debts: Debt[];
-  /** Spaces to move once the debts are paid (a jail fine after the third failed roll). */
-  moveAfterDebts: number | null;
+  /** True from the moment the current player leaves jail until the turn ends. They move on their next turn. */
+  leftJail: boolean;
   bank: Bank;
   holdings: Record<string, Holding>;
   decks: { chance: string[]; communityChest: string[] };

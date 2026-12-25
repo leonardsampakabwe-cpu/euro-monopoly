@@ -1,5 +1,5 @@
 import type { StreetTile } from '../data/schema';
-import { bankPays, payBank, requireWhole } from './bank';
+import { bankPays, payBank, requireFreeCash, requireWhole } from './bank';
 import { euro } from './money';
 import { buildingSellPrice, deedBuyback, holdingOf, HOTEL_LEVEL, isPledged, propertyById } from './queries';
 import { RuleError, type Bank, type Game, type Player } from './types';
@@ -19,11 +19,10 @@ function swapPieces(bank: Bank, from: number, to: number): void {
   bank.hotels = hotels;
 }
 
-/** Players can build on their streets at any time, but not with money that they owe or have bid. */
+/** Players can build on their streets at any time. */
 export function build(game: Game, player: Player, tileId: string, levels: number): void {
   requireWhole(levels, 'The number of levels');
   const { state } = game;
-  const { phase } = state;
   const tile = propertyById(game, tileId);
   const holding = holdingOf(state, tileId);
   if (holding.ownerId !== player.id) throw new RuleError(`You do not own ${tile.name}.`);
@@ -33,11 +32,8 @@ export function build(game: Game, player: Player, tileId: string, levels: number
   }
   const target = holding.level + levels;
   if (target > HOTEL_LEVEL) throw new RuleError(`${tile.name} cannot go above a hotel.`);
-  if (state.debts.some((debt) => debt.debtorId === player.id)) throw new RuleError('Pay what you owe before you build.');
   const cost = tile.houseCost * levels;
-  if (phase.type === 'auction' && phase.highBidderId === player.id && player.cash < cost + phase.highBid) {
-    throw new RuleError(`You have the highest bid, so keep ${euro(phase.highBid)} for it.`);
-  }
+  requireFreeCash(state, player, cost, 'build');
   swapPieces(state.bank, holding.level, target);
   payBank(state, player, cost, `${player.name} built ${tile.name} up to ${describeLevel(target)} for ${euro(cost)}`);
   holding.level = target;

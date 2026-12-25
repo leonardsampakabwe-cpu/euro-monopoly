@@ -173,6 +173,7 @@ function Situation({ game }: { game: Game }) {
     if (actor.failedJailRolls === 0) return <p>In jail. {chances} to roll doubles before paying {fine}.</p>;
     return <p>No doubles. {chances} left before paying {fine}.</p>;
   }
+  if (state.leftJail) return <p><strong>{actor.name} is out of jail</strong> and moves on the next turn.</p>;
   return (
     <p>
       On {tile.name}{tile.type === 'street' && isPledged(state, tile.id) && ', a guarantee for a loan'}.

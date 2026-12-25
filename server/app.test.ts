@@ -189,11 +189,13 @@ describe('a running game', () => {
     expect(ben.view!.state).toEqual(anna.view!.state);
   });
 
-  it('does not make players wait for their turn to build', async () => {
+  it('does not make players wait for their turn to build or to trade shares', async () => {
     const { ben } = await startedGame();
     // Not "you cannot do that right now".
     expect(await ben.send('move', { type: 'build', tileId: 'riga', levels: 1 })).toEqual({ ok: false, error: 'You do not own Riga.' });
     expect(await ben.send('move', { type: 'build', levels: 1 })).toMatchObject({ ok: false });
+    expect(await ben.send('move', { type: 'buyShares', amount: 100 })).toMatchObject({ ok: true });
+    expect(await ben.send('move', { type: 'sellShares', shares: 'all' })).toMatchObject({ ok: true });
   });
 
   it('refuses broken messages and keeps running', async () => {

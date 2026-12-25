@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { applyAction, playerById, type Action, type Game } from '../engine';
 import type { Roll } from './Dice';
 import { useAnimationsOn } from './motion';
-import type { Move, Session } from './session';
+import { whyNot, type Move, type Session } from './session';
 
 /** The animation in index.css (1.19 s), plus a moment to read the dice. */
 const ROLL_TIME = 1500;
+
+/** Moves that nobody has to wait for. */
+const ANY_TIME = new Set<Move['type']>(['build', 'buyShares', 'sellShares']);
 
 export interface DiceView {
   roll: Roll;
@@ -46,11 +49,11 @@ export function useDiceRoll(live: Session): { session: Session; dice: DiceView |
     return () => clearTimeout(timer);
   }, [rolling, rollNumber]);
 
-  // Building has nothing to do with the dice, so it is the one move that does not wait. It also goes
-  // into the game on the screen, so you see it at once. Unless the dice have landed in the meantime.
+  // Building and shares have nothing to do with the dice, so they do not wait. They also go into the
+  // game on the screen, so you see them at once. Unless the dice have landed in the meantime.
   const sendWhileRolling = async (playerId: string, move: Move) => {
-    if (move.type !== 'build' || !(await live.send(playerId, move))) return false;
-    setSettled((game) => (game === settled ? applyAction(game, { ...move, playerId } as Action, 0) : game));
+    if (!ANY_TIME.has(move.type) || !(await live.send(playerId, move))) return false;
+    setSettled((game) => (game === settled && whyNot(game, playerId, move) === null ? applyAction(game, { ...move, playerId } as Action, 0) : game));
     return true;
   };
 
