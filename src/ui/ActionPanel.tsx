@@ -174,11 +174,17 @@ function Situation({ game }: { game: Game }) {
     return <p>No doubles. {chances} left before paying {fine}.</p>;
   }
   if (state.leftJail) return <p><strong>{actor.name} is out of jail</strong> and moves on the next turn.</p>;
+  if (state.mustRoll && state.doublesInARow > 0) {
+    return (
+      <p>
+        <strong>Doubles{state.doublesInARow > 1 && ' again'}!</strong> {actor.name} stays on {tile.name} and rolls again.
+        {state.doublesInARow > 1 && ' A third time means jail.'}
+      </p>
+    );
+  }
   return (
     <p>
       On {tile.name}{tile.type === 'street' && isPledged(state, tile.id) && ', a guarantee for a loan'}.
-      {state.mustRoll && state.doublesInARow === 1 && ' Doubles, so another roll.'}
-      {state.mustRoll && state.doublesInARow === 2 && ' Doubles again, so another roll. A third time means jail.'}
     </p>
   );
 }

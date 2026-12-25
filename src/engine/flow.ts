@@ -223,7 +223,12 @@ export function rollDice(game: Game): void {
     record(state, player.id, `${player.name} ${rolled}, the third doubles in a row`);
     return goToJail(game);
   }
-  state.mustRoll = isDouble;
+  // Doubles do not move the piece. The player rolls again from the same tile.
+  if (isDouble) {
+    state.mustRoll = true;
+    record(state, player.id, `${player.name} ${rolled}, stays and rolls again`);
+    return;
+  }
   moveForward(game, total, `${rolled} and landed on`);
 }
 

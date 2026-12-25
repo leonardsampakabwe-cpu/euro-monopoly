@@ -34,13 +34,20 @@ describe('turns, dice and jail', () => {
     expect(game.state).toMatchObject({ currentPlayerId: 'ben', turnNumber: 2, round: 1, mustRoll: true });
   });
 
-  it('gives another roll for doubles and jail for three in a row', () => {
-    let game = newGame();
+  it('does not move for doubles but rolls again, and sends three in a row to jail', () => {
+    // From Paris every move would pass GO, so money would give it away.
+    let game = withState(newGame(), (state) => { playerById(state, 'anna').position = positionOf('paris'); });
     for (const dice of [[2, 2], [5, 5]] as const) {
-      game = rollOnto(game, 'free-parking', [...dice]);
-      expect(game.state).toMatchObject({ currentPlayerId: 'anna', mustRoll: true });
+      game = roll(game, [...dice]);
+      expect(playerById(game.state, 'anna')).toMatchObject({ position: positionOf('paris'), cash: 1500, inJail: false });
+      expect(game.state).toMatchObject({ currentPlayerId: 'anna', mustRoll: true, phase: { type: 'turn' }, debts: [] });
       expect(() => act(game, 'anna', { type: 'endTurn' })).toThrow('still have to roll');
     }
+    // Only the roll without doubles moves the piece.
+    const moved = roll(game, [1, 2]);
+    expect(playerById(moved.state, 'anna').position).toBe((positionOf('paris') + 3) % 40);
+    expect(moved.state.mustRoll).toBe(false);
+
     game = roll(game, [3, 3]);
     expect(playerById(game.state, 'anna')).toMatchObject({ inJail: true, position: positionOf('jail') });
     expect(game.state.mustRoll).toBe(false);

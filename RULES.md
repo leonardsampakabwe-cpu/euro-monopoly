@@ -138,7 +138,7 @@ No bucket and no player's cash is ever negative.
 
 ## 9. Standard rules used where the brief is silent **[Added]**
 
-- **Doubles** (confirmed by the game owner): roll again after the move. A third doubles in a row sends you straight to jail, without moving.
+- **Doubles** (decided by the game owner): you do not move. You stay on your tile, nothing happens there, and you roll again. The first roll without doubles moves you, by that roll only. A third doubles in a row sends you straight to jail.
 - **Unowned property:** buy it at its price. If you decline, it is auctioned to the other players. Bidding goes round the table from the next player. Bids start at €1, and a player who passes is out.
   - The player who sends a property to auction cannot bid on it (decided by the game owner).
   - With only two players left in the game there are no auctions (decided by the game owner). A property that is not bought stays with the Bank at its full price, until someone lands on it.

@@ -43,6 +43,13 @@ describe('where a piece goes first', () => {
     expect(stopOf({ before, after })).toBeNull();
   });
 
+  it('is nothing for doubles, which do not move the piece', () => {
+    // Two steps further is "Go to Jail".
+    const { before, after } = throwFrom('water-works', [1, 1]);
+    expect(after.state.players[0]).toMatchObject({ inJail: false, position: positionOf('water-works') });
+    expect(stopOf({ before, after })).toBeNull();
+  });
+
   it('is nothing without a new throw', () => {
     const { after } = throwFrom('go', [3, 4], 'ch-back');
     expect(stopover(after, after.state)).toBeNull();
