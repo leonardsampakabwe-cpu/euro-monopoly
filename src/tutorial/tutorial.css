@@ -1,0 +1,113 @@
+/* The tour with Rex. Everything here is only for the tutorial. */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 68% 42%, #2a6456 0%, var(--color-table) 45%, var(--color-table-deep) 100%);
+  user-select: none;
+}
+.tour-camera {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transition: transform 1300ms cubic-bezier(0.55, 0.05, 0.2, 1);
+}
+/* The dice are the stars here. */
+.tour-camera .die {
+  --die-size: 11cqw;
+}
+/* The small card for a city would cover the houses that Rex talks about. */
+.tour-camera [role='presentation'] {
+  display: none;
+}
+.tour-shade {
+  background: linear-gradient(90deg, var(--color-table-deep) 0%, rgb(from var(--color-table-deep) r g b / 0.93) 27%, transparent 40%);
+}
+.tour-shade-tall {
+  background: linear-gradient(0deg, var(--color-table-deep) 0%, var(--color-table-deep) 40%, transparent 50%);
+}
+
+@keyframes tour-word { from { opacity: 0; translate: 0 0.5em; } }
+.tour-word { display: inline-block; animation: tour-word 260ms calc(var(--n) * 55ms) backwards ease-out; }
+
+@keyframes tour-pop { from { opacity: 0; scale: 0.6; } 60% { scale: 1.06; } }
+.tour-pop { animation: tour-pop 420ms backwards ease-out; }
+.tour-second { animation-delay: 1.3s; }
+.tour-third { animation-delay: 2.6s; }
+.tour-fourth { animation-delay: 3.9s; }
+
+@keyframes tour-bump { 0% { scale: 1; } 35% { scale: 1.28; } 100% { scale: 1; } }
+.tour-bump { animation: tour-bump 450ms ease-out; transform-origin: left center; }
+.text-center > .tour-bump { transform-origin: center; }
+
+@keyframes tour-rise { from { scale: 1 0; } 70% { scale: 1 1.1; } }
+.tour-rise { animation: tour-rise 520ms ease-out; transform-origin: bottom; }
+@keyframes tour-tower { from { scale: 1 0; } }
+.tour-tower { animation: tour-tower 1500ms cubic-bezier(0.3, 0.9, 0.3, 1) backwards; transform-origin: bottom; }
+.tour-late { animation: tour-pop 420ms 1500ms backwards ease-out; }
+
+@keyframes tour-draw { from { stroke-dashoffset: 1; } }
+.tour-draw { stroke-dasharray: 1; animation: tour-draw 900ms ease-out; }
+
+@keyframes tour-swing { from { opacity: 0; transform: translateY(-120%) rotate(-24deg); } 60% { opacity: 1; transform: rotate(5deg); } 80% { transform: rotate(-4deg); } to { transform: rotate(-2deg); } }
+.tour-swing { transform: rotate(-2deg); animation: tour-swing 800ms ease-out; }
+@keyframes tour-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
+.tour-shake { animation: tour-shake 700ms infinite ease-in-out; }
+
+/* What the viewer can press shines. */
+@keyframes tour-shine {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(from var(--color-accent) r g b / 0.95); }
+  70% { box-shadow: 0 0 0 0.9rem rgb(from var(--color-accent) r g b / 0); }
+}
+.tour-shine { animation: tour-shine 1.4s infinite; }
+.tour-real form + div button:first-child:not(:disabled) { animation: tour-shine 1.4s infinite; }
+.tour-ring {
+  position: absolute;
+  z-index: 25;
+  border: 1.1cqw solid var(--color-accent);
+  border-radius: 1cqw;
+  pointer-events: none;
+  animation: tour-ring 900ms infinite alternate ease-in-out;
+}
+@keyframes tour-ring { from { scale: 1.02; } to { scale: 1.28; } }
+
+.tour-card { position: relative; transform-style: preserve-3d; rotate: var(--turn); transition: transform 650ms cubic-bezier(0.3, 0.8, 0.3, 1), opacity 400ms; }
+.tour-card-side { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 1rem; box-shadow: 0 0.8rem 1.6rem rgb(from var(--color-ink) r g b / 0.45); }
+.tour-card-front { transform: rotateY(180deg); }
+.tour-card-open { z-index: 1; transform: rotateY(180deg) scale(1.25); }
+@keyframes tour-card { from, to { translate: 0 0; } 50% { translate: 0 -0.8rem; } }
+.tour-card-ready { animation: tour-card 1.5s var(--wait) infinite ease-in-out; }
+.tour-card-ready:hover { transform: scale(1.07); }
+
+@keyframes tour-bars { from { translate: 0 -160%; } 55% { translate: 0 0; } 70% { translate: 0 -9%; } 85% { translate: 0 0; } }
+.tour-bars { animation: tour-bars 620ms ease-in; }
+
+@keyframes tour-title { from { opacity: 0; translate: -30% 0; } 18%, 82% { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 30% 0; } }
+.tour-title { animation: tour-title 2100ms both cubic-bezier(0.3, 0.6, 0.3, 1); }
+@keyframes tour-title-shade { from, to { opacity: 0; } 15%, 80% { opacity: 1; } }
+.tour-title-shade { animation: tour-title-shade 2100ms both; }
+
+@keyframes tour-stamp { from { opacity: 0; scale: 3.4; } 28% { opacity: 1; scale: 0.94; } 36% { scale: 1.03; } 44%, 82% { opacity: 1; scale: 1; } to { opacity: 0; scale: 1; } }
+.tour-stamp { animation: tour-stamp 1500ms both ease-in; }
+
+.tour-coin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  margin: -1.45rem;
+  border: 0.28rem solid #c98a12;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe48a, #f4c22b 60%, #dfab0f);
+  color: #8a5a00;
+  font-weight: 700;
+  font-size: 1.4rem;
+}
+@keyframes tour-confetti { from { transform: translateY(-12vh) rotate3d(1, 0.4, 0.3, 0deg); } to { transform: translate(var(--drift), 112vh) rotate3d(1, 0.4, 0.3, 1400deg); } }
+.tour-confetti { position: absolute; top: 0; animation: tour-confetti var(--time) var(--wait) infinite linear; }
+
+/* The page does not scroll, so what does not fit scrolls by itself. */
+.tour-scroll { overflow-y: auto; scrollbar-width: thin; }

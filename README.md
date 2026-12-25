@@ -18,6 +18,7 @@ Open http://localhost:3001. Players on the same Wi-Fi can open `http://<your com
 
 - **Play online:** create a room and share its code or link.
 - **Play on this computer:** everyone takes turns on one screen. The game is saved in the browser.
+- **Tutorial:** a tour of about 11 minutes that you play along with. It explains the rules and how to start a game with friends.
 
 The dice roll and the pieces move across the board. The **Animations** button at the top of the game turns this off and on. A browser that cannot draw 3D (WebGL) shows the pieces as letters and the buildings as small icons.
 
@@ -53,6 +54,7 @@ npm run build
 | `src/engine/` | All game rules. No React, no network |
 | `src/ui/` | The game screens |
 | `src/ui/pieces3d/` | Everything in 3D: the pieces (`models.ts`), the houses, hotels and flags (`buildings.ts`, `town.ts`), and the view that draws them (`stage.ts`) |
+| `src/tutorial/` | The tutorial. The chapters are in `script.tsx`. Change them when a rule changes |
 | `src/online/` | The browser side of online play, and the messages it shares with the server |
 | `server/` | Rooms and the game server |
 
