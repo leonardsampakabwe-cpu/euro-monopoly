@@ -86,6 +86,7 @@ export function sellShares(state: GameState, player: Player, wanted: number | 'a
   record(state, player.id, `${player.name} sold ${shares.toFixed(2)} shares for ${euro(payout)}`);
 }
 
+/** Players can borrow and repay at any time. */
 export function borrow(game: Game, player: Player, principal: number): void {
   requireWhole(principal);
   const max = maxBankLoan(game, player.id);
@@ -102,6 +103,7 @@ export function repayBank(state: GameState, player: Player, amount: number): voi
   requireWhole(amount);
   requireCash(player, amount);
   if (amount > totalBankDebt(player)) throw new RuleError(`${player.name} owes the Bank only ${euro(totalBankDebt(player))}.`);
+  requireFreeCash(state, player, amount, 'repay a loan');
   const interest = Math.min(amount, player.bankInterestOwed);
   const principal = amount - interest;
   player.cash -= amount;
@@ -118,6 +120,7 @@ export function repayPlayer(state: GameState, borrower: Player, loanId: string, 
   if (!loan) throw new RuleError('That loan does not exist.');
   if (amount > loan.remainingAmount) throw new RuleError(`Only ${euro(loan.remainingAmount)} is left on that loan.`);
   requireCash(borrower, amount);
+  requireFreeCash(state, borrower, amount, 'repay a loan');
   const lender = playerById(state, loan.lenderId);
   borrower.cash -= amount;
   lender.cash += amount;

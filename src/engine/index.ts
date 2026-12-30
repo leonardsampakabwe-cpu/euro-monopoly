@@ -143,7 +143,6 @@ function perform(game: Game, action: Action, now: number): void {
     if (!allowed) throw new RuleError(message);
   };
   const duringTurn = () => allow(isCurrent && phase.type === 'turn', 'You cannot do that right now.');
-  const duringOwnTurn = () => allow(ownTurn, 'You can only do that on your own turn.');
   const whenRaisingCash = () => allow(ownTurn || inDebt, 'You can only do that on your own turn or when you owe money.');
   const outsideAuction = () => allow(phase.type !== 'auction', 'Deals have to wait until the auction is over.');
 
@@ -169,6 +168,12 @@ function perform(game: Game, action: Action, now: number): void {
       return buyShares(state, player, action.amount);
     case 'sellShares':
       return sellShares(state, player, action.shares);
+    case 'borrow':
+      return borrow(game, player, action.amount);
+    case 'repayBank':
+      return repayBank(state, player, action.amount);
+    case 'repayPlayer':
+      return repayPlayer(state, player, action.loanId, action.amount);
 
     case 'buyProperty':
     case 'declineProperty':
@@ -180,16 +185,6 @@ function perform(game: Game, action: Action, now: number): void {
       allow(phase.type === 'auction' && phase.bidders[0] === player.id, 'It is not your turn to bid.');
       return action.type === 'bid' ? bid(game, player, action.amount) : passBid(game);
 
-    case 'repayBank':
-      duringOwnTurn();
-      return repayBank(state, player, action.amount);
-    case 'repayPlayer':
-      duringOwnTurn();
-      return repayPlayer(state, player, action.loanId, action.amount);
-
-    case 'borrow':
-      whenRaisingCash();
-      return borrow(game, player, action.amount);
     case 'sellBuildings':
       whenRaisingCash();
       return sellBuildings(game, player, action.tileId, action.levels);

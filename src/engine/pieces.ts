@@ -1,7 +1,7 @@
 import { RuleError, type GameState } from './types';
 
 /** The pieces players can move around the board: one for each of the most players. */
-export const PIECES = ['ship', 'dog', 'horse', 'car', 'sleigh', 'rocket', 'balloon', 'dinosaur'] as const;
+export const PIECES = ['ship', 'penguin', 'horse', 'car', 'sleigh', 'rocket', 'balloon', 'dinosaur'] as const;
 export type Piece = (typeof PIECES)[number];
 
 /** The colors of the players, in the order they are given out. index.css says what each one looks like. */
@@ -22,8 +22,8 @@ function assign<T extends string>(all: readonly T[], chosen: readonly Choice<T>[
 export const assignPieces = (chosen: readonly Choice<Piece>[]) => assign(PIECES, chosen, 'piece');
 export const assignColors = (chosen: readonly Choice<PlayerColor>[]) => assign(PLAYER_COLORS, chosen, 'color');
 
-/** Pieces of an older version that have a new shape. The others are gone, so those players get a free piece. */
-const renamed: Record<string, Piece> = { sailboat: 'ship' };
+/** Pieces of an older version, and the one that took their place. The others are gone, so those players get a free piece. */
+const renamed: Record<string, Piece> = { sailboat: 'ship', dog: 'penguin' };
 function currentPiece(piece: string | undefined): Piece | undefined {
   return PIECES.find((known) => known === piece) ?? renamed[piece ?? ''];
 }

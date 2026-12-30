@@ -17,10 +17,17 @@ function randomMove(game: Game, random: { randomSeed: number }): [string, Move] 
   const upTo = (max: number) => 1 + randomInt(random, Math.max(1, max));
   const chance = (percent: number) => randomInt(random, 100) < percent;
 
-  // Building and shares do not wait for anyone's turn.
+  // Building, shares and loans do not wait for anyone's turn.
   if (chance(4)) {
     const trader = pick(activePlayers(state))!;
     return [trader.id, chance(50) ? { type: 'buyShares', amount: upTo(trader.cash) } : { type: 'sellShares', shares: 'all' }];
+  }
+  if (chance(4)) {
+    const { id, cash } = pick(activePlayers(state))!;
+    const loan = pick(state.p2pLoans.filter(({ borrowerId }) => borrowerId === id));
+    if (loan && chance(50)) return [id, { type: 'repayPlayer', loanId: loan.id, amount: upTo(Math.min(cash, loan.remainingAmount)) }];
+    const debt = totalBankDebt(playerById(state, id));
+    return [id, debt > 0 && chance(60) ? { type: 'repayBank', amount: upTo(Math.min(cash, debt)) } : { type: 'borrow', amount: upTo(maxBankLoan(game, id)) }];
   }
   if (chance(8)) {
     const builder = pick(activePlayers(state))!;
@@ -102,7 +109,7 @@ describe('random full games', () => {
         }
         moves++;
         seen.add(move.type === 'build' ? `build during ${phase.type}` : move.type);
-        if (['build', 'buyShares', 'sellShares'].includes(move.type) && playerId !== currentPlayerId) {
+        if (['build', 'buyShares', 'sellShares', 'borrow', 'repayBank', 'repayPlayer'].includes(move.type) && playerId !== currentPlayerId) {
           seen.add(`${move.type} in the turn of someone else`);
         }
         if (game.state.p2pLoans.some((loan) => loan.collateralTileId)) seen.add('secured loan');
@@ -117,10 +124,11 @@ describe('random full games', () => {
     expect(moves).toBeGreaterThan(10_000);
     // Proves the random games really reached every part of the rules.
     expect([...seen].sort()).toEqual([
-      'acceptOffer', 'bid', 'borrow', 'build during auction', 'build during buyDecision', 'build during debt', 'build during turn',
+      'acceptOffer', 'bid', 'borrow', 'borrow in the turn of someone else', 'build during auction', 'build during buyDecision', 'build during debt', 'build during turn',
       'build in the turn of someone else', 'buyProperty', 'buyShares',
       'buyShares in the turn of someone else', 'cancelOffer', 'declareBankruptcy', 'declineProperty', 'endTurn',
-      'offerLoan', 'offerTrade', 'passBid', 'payDebt', 'payJailFine', 'printed GO money', 'repayBank', 'repayPlayer', 'rollDice',
+      'offerLoan', 'offerTrade', 'passBid', 'payDebt', 'payJailFine', 'printed GO money', 'repayBank',
+      'repayBank in the turn of someone else', 'repayPlayer', 'repayPlayer in the turn of someone else', 'rollDice',
       'secured loan', 'sellBuildings', 'sellDeed', 'sellShares',
       'sellShares in the turn of someone else', 'stripped collateral', 'useJailCard',
     ]);

@@ -445,7 +445,7 @@ const deals: Chapter = {
     run.purses(true);
     run.look();
     await run.say(`Oh dear. You have ${euro(40)} left. Time for a loan.`, 'sad');
-    await run.say('The Bank lends you as much as your cities cost together. You can pay it back whenever you like.', 'calm');
+    await run.say('The Bank lends you as much as your cities cost together. Borrow and pay back whenever you like, even when it is not your turn.', 'calm');
     const loan = 200;
     const back = loan + Math.ceil(loan / 10);
     const guess = await run.ask(`Quick question. You borrow ${euro(loan)}. The Bank wants 10 percent extra, once. How much do you pay back?`, {

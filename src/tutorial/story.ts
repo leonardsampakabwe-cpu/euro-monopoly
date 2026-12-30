@@ -69,7 +69,7 @@ export function withDice(game: Game, [first, second]: [number, number]): Game {
 
 /** You against Zoe and Bruno, who take a piece you did not choose. */
 export function newStory(piece: Piece): Game {
-  const free = (['car', 'balloon', 'dog'] as const).filter((other) => other !== piece);
+  const free = (['car', 'balloon', 'penguin'] as const).filter((other) => other !== piece);
   return createGame(gameData, {
     players: [
       { id: ME, name: 'You', piece, color: 'red' },
@@ -82,7 +82,7 @@ export function newStory(piece: Piece): Game {
 
 /** All eight pieces on GO. */
 export function parade(): Game {
-  const names = ['Ship', 'Dog', 'Rider', 'Car', 'Sleigh', 'Rocket', 'Balloon', 'T. rex'];
+  const names = ['Ship', 'Penguin', 'Rider', 'Car', 'Sleigh', 'Rocket', 'Balloon', 'T. rex'];
   return createGame(gameData, { players: names.map((name) => ({ id: name, name })), seed: 7, now: 0 });
 }
 

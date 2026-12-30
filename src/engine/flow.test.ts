@@ -280,6 +280,14 @@ describe('trades and player loans', () => {
     expect(game.state.p2pLoans).toEqual([]);
     expect([cash(game, 'anna'), cash(game, 'ben')]).toEqual([1500, 1500]);
   });
+
+  it('lets the borrower repay in the turn of someone else', () => {
+    let game = act(newGame(), 'anna', { type: 'offerLoan', lenderId: 'anna', borrowerId: 'ben', amount: 200, collateralTileId: null });
+    game = act(game, 'ben', { type: 'acceptOffer', offerId: offerId(game) });
+    game = act(game, 'ben', { type: 'repayPlayer', loanId: game.state.p2pLoans[0]!.id, amount: 200 });
+    expect(game.state).toMatchObject({ currentPlayerId: 'anna', p2pLoans: [] });
+    expect([cash(game, 'anna'), cash(game, 'ben')]).toEqual([1500, 1500]);
+  });
 });
 
 /** Anna owes Ben €2,000 rent for his hotel in Paris. */
@@ -323,6 +331,7 @@ describe('debt, rescue options and bankruptcy', () => {
     expect(game.state.debts[0]).toMatchObject({ debtorId: 'anna', creditorId: 'ben', amount: 2000, reason: 'rent for Paris' });
     expect(() => act(game, 'anna', { type: 'endTurn' })).toThrow('right now');
     expect(() => act(game, 'anna', { type: 'buyShares', amount: 10 })).toThrow('Pay what you owe');
+    expect(() => act(act(game, 'anna', { type: 'borrow', amount: 10 }), 'anna', { type: 'repayBank', amount: 10 })).toThrow('Pay what you owe');
     expect(cash(act(game, 'cleo', { type: 'buyShares', amount: 10 }), 'cleo')).toBe(1490);
     expect(() => act(give(game, 'anna', { riga: 0 }), 'anna', { type: 'build', tileId: 'riga', levels: 1 })).toThrow('Pay what you owe');
     expect(act(give(game, 'cleo', { riga: 0 }), 'cleo', { type: 'build', tileId: 'riga', levels: 1 }).state.phase.type).toBe('debt');

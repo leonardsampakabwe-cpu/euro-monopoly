@@ -3,13 +3,25 @@ import {
   activePlayers, availableCredit, creditLimit, isPledged, maxBankLoan, playerById, propertiesOf, propertyById, totalBankDebt,
 } from '../engine';
 import { euro } from './format';
-import { AmountForm, Button, Field, inputClass, Row } from './parts';
-import { viewerOf, whyNot, type Session } from './session';
+import { AmountForm, Button, Field, inputClass, PlayerSelect, Row } from './parts';
+import { useActor, viewerOf, whyNot, type Session } from './session';
 
 export function LoansPanel({ session }: { session: Session }) {
+  const { state } = session.game;
+  const [playerId, setPlayerId] = useActor(session);
+  return (
+    <div className="space-y-5">
+      {session.meId === null && <PlayerSelect label="Whose loans?" state={state} value={playerId} onChange={setPlayerId} />}
+      {/* The key empties the fields when the player changes. */}
+      <Loans key={playerId} session={session} playerId={playerId} />
+    </div>
+  );
+}
+
+function Loans({ session, playerId }: { session: Session; playerId: string }) {
   const { game } = session;
   const { state } = game;
-  const viewer = playerById(state, viewerOf(session));
+  const viewer = playerById(state, playerId);
   const [borrowing, setBorrowing] = useState('');
   const [repaying, setRepaying] = useState('');
   const debt = totalBankDebt(viewer);
@@ -45,6 +57,7 @@ export function LoansPanel({ session }: { session: Session }) {
             onSubmit={async (repaid) => { if (await session.send(viewer.id, { type: 'repayBank', amount: repaid })) setRepaying(''); }}
           />
         )}
+        {state.phase.type !== 'gameOver' && <p className="text-sm text-muted">You can borrow and repay at any time, even when it is not your turn.</p>}
       </section>
       <section className="space-y-3 border-t border-line pt-4">
         <h3 className="font-bold">Loans between players</h3>
@@ -57,19 +70,19 @@ export function LoansPanel({ session }: { session: Session }) {
                 {euro(loan.remainingAmount)}
                 {loan.collateralTileId && <span className="block text-sm text-muted">Guarantee: {propertyById(game, loan.collateralTileId).name}</span>}
               </p>
-              {loan.borrowerId === viewer.id && <RepayPlayer session={session} loanId={loan.id} remaining={loan.remainingAmount} />}
+              {loan.borrowerId === viewer.id && <RepayPlayer session={session} playerId={viewer.id} loanId={loan.id} remaining={loan.remainingAmount} />}
             </li>
           ))}
         </ul>
-        {activePlayers(state).length > 1 && <LoanOfferForm session={session} />}
+        {activePlayers(state).length > 1 && <LoanOfferForm session={session} playerId={viewer.id} />}
       </section>
     </div>
   );
 }
 
-function RepayPlayer({ session, loanId, remaining }: { session: Session; loanId: string; remaining: number }) {
+function RepayPlayer({ session, playerId, loanId, remaining }: { session: Session; playerId: string; loanId: string; remaining: number }) {
   const [value, setValue] = useState('');
-  const viewer = playerById(session.game.state, viewerOf(session));
+  const viewer = playerById(session.game.state, playerId);
   const problem = viewer.cash > 0 ? whyNot(session.game, viewer.id, { type: 'repayPlayer', loanId, amount: 1 }) : 'You have no cash.';
   return (
     <AmountForm
@@ -80,10 +93,10 @@ function RepayPlayer({ session, loanId, remaining }: { session: Session; loanId:
 }
 
 /** A loan between two players. For a player who is short of cash it only asks: the richest player first, for what is missing. */
-export function LoanOfferForm({ session, short = 0 }: { session: Session; short?: number }) {
+export function LoanOfferForm({ session, playerId = viewerOf(session), short = 0 }: { session: Session; playerId?: string; short?: number }) {
   const { game } = session;
   const { state } = game;
-  const viewer = playerById(state, viewerOf(session));
+  const viewer = playerById(state, playerId);
   const others = activePlayers(state).filter((player) => player.id !== viewer.id);
   if (short > 0) others.sort((a, b) => b.cash - a.cash);
   const [asking, setAsking] = useState(true);

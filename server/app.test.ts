@@ -85,7 +85,7 @@ describe('pieces', () => {
     await until(() => !!ben.view?.state);
     expect(ben.view!.state!.players.map((player) => player.piece)).toEqual(['ship', 'car']);
     expect(ben.view!.players.map((player) => player.piece)).toEqual(['ship', 'car']);
-    expect(await ben.send('choosePiece', 'dog')).toMatchObject({ error: 'The game has already started.' });
+    expect(await ben.send('choosePiece', 'penguin')).toMatchObject({ error: 'The game has already started.' });
   });
 });
 
@@ -189,13 +189,15 @@ describe('a running game', () => {
     expect(ben.view!.state).toEqual(anna.view!.state);
   });
 
-  it('does not make players wait for their turn to build or to trade shares', async () => {
+  it('does not make players wait for their turn to build, trade shares or use the Bank', async () => {
     const { ben } = await startedGame();
     // Not "you cannot do that right now".
     expect(await ben.send('move', { type: 'build', tileId: 'riga', levels: 1 })).toEqual({ ok: false, error: 'You do not own Riga.' });
     expect(await ben.send('move', { type: 'build', levels: 1 })).toMatchObject({ ok: false });
     expect(await ben.send('move', { type: 'buyShares', amount: 100 })).toMatchObject({ ok: true });
     expect(await ben.send('move', { type: 'sellShares', shares: 'all' })).toMatchObject({ ok: true });
+    expect(await ben.send('move', { type: 'borrow', amount: 1 })).toEqual({ ok: false, error: 'The most Ben can borrow right now is €0.' });
+    expect(await ben.send('move', { type: 'repayBank', amount: 1 })).toEqual({ ok: false, error: 'Ben owes the Bank only €0.' });
   });
 
   it('refuses broken messages and keeps running', async () => {
@@ -373,8 +375,8 @@ describe('saved games', () => {
     }
     writeFileSync(path, JSON.stringify(file));
     const after = startServer();
-    expect(stateOf(after, code).players.map((player) => player.piece)).toEqual(['ship', 'dog']);
-    expect(after.view(code).players).toMatchObject([{ piece: 'ship', color: 'red' }, { piece: 'dog', color: 'blue' }]);
+    expect(stateOf(after, code).players.map((player) => player.piece)).toEqual(['ship', 'penguin']);
+    expect(after.view(code).players).toMatchObject([{ piece: 'ship', color: 'red' }, { piece: 'penguin', color: 'blue' }]);
   });
 
   it('keeps the card order, so the next cards do not change', () => {

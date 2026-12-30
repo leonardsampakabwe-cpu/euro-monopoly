@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { activePlayers, playerById, sharePrice, shareValue, totalShares } from '../engine';
 import { euro, euroCents, shareCount } from './format';
 import { PriceMove } from './History';
-import { AmountForm, Button, Field, inputClass, PlayerDot, Row } from './parts';
+import { AmountForm, Button, PlayerDot, PlayerSelect, Row } from './parts';
 import { PriceChart } from './PriceChart';
-import { viewerOf, whyNot, type Session } from './session';
+import { useActor, whyNot, type Session } from './session';
 
 /** Amounts most players trade in. */
 const QUICK = [100, 250, 500];
@@ -12,10 +12,7 @@ const QUICK = [100, 250, 500];
 export function MarketPanel({ session }: { session: Session }) {
   const { game } = session;
   const { state } = game;
-  // On a shared screen everyone can trade, starting with the player who has to act.
-  const viewerId = viewerOf(session);
-  const [chosen, setChosen] = useState({ viewerId, traderId: viewerId });
-  const traderId = chosen.viewerId === viewerId ? chosen.traderId : viewerId;
+  const [traderId, setTraderId] = useActor(session);
   const viewer = playerById(state, traderId);
   const price = sharePrice(state);
   const value = shareValue(state, viewer.shares);
@@ -40,16 +37,10 @@ export function MarketPanel({ session }: { session: Session }) {
 
       <div className="space-y-4">
         {session.meId === null && (
-          <Field label="Who buys or sells?">
-            {(id) => (
-              <select
-                id={id} className={inputClass} value={viewer.id}
-                onChange={(event) => { setChosen({ viewerId, traderId: event.target.value }); setBuying(''); setSelling(''); }}
-              >
-                {activePlayers(state).map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
-              </select>
-            )}
-          </Field>
+          <PlayerSelect
+            label="Who buys or sells?" state={state} value={viewer.id}
+            onChange={(playerId) => { setTraderId(playerId); setBuying(''); setSelling(''); }}
+          />
         )}
         <p>{viewer.name}: <strong>{shareCount(viewer.shares)} shares</strong>, worth {euro(value)}</p>
         <AmountForm

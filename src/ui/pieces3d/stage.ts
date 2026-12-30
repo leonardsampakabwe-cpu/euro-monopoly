@@ -37,7 +37,7 @@ const DUST = ['#c9b48c', '#b8a27a', '#ddcfae'];
 const BUILDING_DUST: Trail = { colors: [...DUST, '#f3ead3'], size: 0.62, rise: 0.7 };
 const styles: Record<Piece, Style> = {
   ship: ground(0.94, 300, { colors: ['#ffffff', '#bfe2f5', '#8cc8ea'], size: 0.55, rise: 0.4, every: 55 }),
-  dog: ground(1.05, 230, { colors: DUST, size: 0.35, rise: 0.8, every: 130 }),
+  penguin: ground(1.02, 215, { colors: ['#ffffff', '#d3ecf9', '#a5d6f0', '#7fc1e6'], size: 0.48, rise: 0.9, every: 40 }),
   horse: ground(0.98, 215, { colors: DUST, size: 0.5, rise: 1, every: 85 }),
   car: ground(0.98, 175, { colors: ['#8d969c', '#b7bec2', '#dfe3e5'], size: 0.55, rise: 1.6, every: 45 }),
   sleigh: ground(0.92, 235, { colors: ['#ffffff', '#ffffff', '#cfe8f7', '#f4c22b'], size: 0.32, rise: 1.2, every: 28 }),
@@ -262,7 +262,7 @@ export class Stage {
     this.frame = 0;
     const passed = now - this.last;
     const busy = this.town.busy || [...this.actors.values()].some((actor) => actor.trips.length > 0 || actor.motion > 0.01) || this.puffs.some((puff) => puff.mesh.visible);
-    // Breathing and wagging does not need every frame.
+    // Breathing and waving does not need every frame.
     if (this.animate && !busy && passed < 30) return this.request();
     this.last = now;
     // After a pause (another tab was open) go on from where it stopped.

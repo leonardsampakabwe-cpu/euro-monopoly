@@ -11,7 +11,7 @@ const colorsOf = (state: GameState) => state.players.map((player) => player.colo
 
 describe('pieces', () => {
   it('keeps the chosen pieces and gives everyone else a free one', () => {
-    expect(piecesOf(start([null, 'car', null, 'dog']).state)).toEqual(['ship', 'car', 'horse', 'dog']);
+    expect(piecesOf(start([null, 'car', null, 'penguin']).state)).toEqual(['ship', 'car', 'horse', 'penguin']);
   });
 
   it('refuses the same piece twice, and has one for every player', () => {
@@ -71,9 +71,9 @@ describe('games saved by an older version', () => {
 
   it('swap pieces that no longer exist', () => {
     const { state } = newGame();
-    const old = ['car', 'train', 'sailboat'];
+    const old = ['dog', 'train', 'sailboat'];
     const players = state.players.map((player, index) => ({ ...player, piece: old[index] as Piece }));
-    expect(piecesOf(upgradeState({ ...state, players }))).toEqual(['car', 'dog', 'ship']);
+    expect(piecesOf(upgradeState({ ...state, players }))).toEqual(['penguin', 'horse', 'ship']);
   });
 
   it('leaves newer games as they are', () => {

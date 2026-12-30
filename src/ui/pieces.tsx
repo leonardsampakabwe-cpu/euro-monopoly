@@ -3,7 +3,7 @@ import { PIECES, PLAYER_COLORS, type Piece, type PlayerColor } from '../engine';
 import { imageOf, onImageDrawn, requestImage } from './pieces3d/images';
 
 const names: Record<Piece, string> = {
-  ship: 'Ship', dog: 'Dog', horse: 'Rider', car: 'Car', sleigh: 'Sleigh', rocket: 'Rocket', balloon: 'Balloon', dinosaur: 'T. rex',
+  ship: 'Ship', penguin: 'Penguin', horse: 'Rider', car: 'Car', sleigh: 'Sleigh', rocket: 'Rocket', balloon: 'Balloon', dinosaur: 'T. rex',
 };
 
 export const cssColor = (color: PlayerColor) => `var(--color-player-${color})`;

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { playerById, type GameState } from '../engine';
+import { activePlayers, playerById, type GameState } from '../engine';
 import { euro } from './format';
 import { cssColor, PieceDisc } from './pieces';
 
@@ -32,6 +32,21 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
       {children(id)}
       {hint && <p className="mt-1 text-sm text-muted">{hint}</p>}
     </div>
+  );
+}
+
+/** For a shared screen: which player a panel is for. */
+export function PlayerSelect({ label, state, value, onChange }: {
+  label: string; state: GameState; value: string; onChange: (playerId: string) => void;
+}) {
+  return (
+    <Field label={label}>
+      {(id) => (
+        <select id={id} className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}>
+          {activePlayers(state).map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
+        </select>
+      )}
+    </Field>
   );
 }
 

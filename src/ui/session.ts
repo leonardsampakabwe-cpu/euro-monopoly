@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { applyAction, playerToAct, RuleError, type Action, type Game } from '../engine';
 
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -30,6 +31,16 @@ export interface Session {
 /** Whose side of the table the screen shows: you online, or whoever has to act on a shared screen. */
 export function viewerOf(session: Session): string {
   return session.meId ?? playerToAct(session.game.state).id;
+}
+
+/**
+ * For what nobody has to wait for. On a shared screen everyone can do it, so there the player can be
+ * chosen, starting with the one who has to act.
+ */
+export function useActor(session: Session): [playerId: string, choose: (playerId: string) => void] {
+  const viewerId = viewerOf(session);
+  const [chosen, setChosen] = useState({ viewerId, playerId: viewerId });
+  return [chosen.viewerId === viewerId ? chosen.playerId : viewerId, (playerId) => setChosen({ viewerId, playerId })];
 }
 
 export function canControl(session: Session, playerId: string): boolean {

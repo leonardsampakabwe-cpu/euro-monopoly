@@ -8,7 +8,7 @@ import { whyNot, type Move, type Session } from './session';
 const ROLL_TIME = 1500;
 
 /** Moves that nobody has to wait for. */
-const ANY_TIME = new Set<Move['type']>(['build', 'buyShares', 'sellShares']);
+const ANY_TIME = new Set<Move['type']>(['build', 'buyShares', 'sellShares', 'borrow', 'repayBank', 'repayPlayer']);
 
 export interface DiceView {
   roll: Roll;
@@ -49,7 +49,7 @@ export function useDiceRoll(live: Session): { session: Session; dice: DiceView |
     return () => clearTimeout(timer);
   }, [rolling, rollNumber]);
 
-  // Building and shares have nothing to do with the dice, so they do not wait. They also go into the
+  // Building, shares and loans have nothing to do with the dice, so they do not wait. They also go into the
   // game on the screen, so you see them at once. Unless the dice have landed in the meantime.
   const sendWhileRolling = async (playerId: string, move: Move) => {
     if (!ANY_TIME.has(move.type) || !(await live.send(playerId, move))) return false;

@@ -188,6 +188,21 @@ describe('proof 3: loans cannot pump the share price', () => {
     expect(playerById(repaid.state, 'anna')).toMatchObject({ bankPrincipalOwed: 0, bankInterestOwed: 0 });
   });
 
+  it('lets everyone borrow and repay at any time, but not with money that is owed or bid', () => {
+    let game = act(give(newGame(), 'ben', { rome: 0 }), 'ben', { type: 'borrow', amount: 100 });
+    expect(game.state).toMatchObject({ currentPlayerId: 'anna', mustRoll: true, phase: { type: 'turn' } });
+    game = act(act(rollOnto(game, 'paris'), 'ben', { type: 'repayBank', amount: 10 }), 'anna', { type: 'declineProperty' });
+    expect(cash(game, 'ben')).toBe(1590);
+
+    game = act(game, 'ben', { type: 'bid', amount: 1499 });
+    expect(() => act(game, 'ben', { type: 'repayBank', amount: 92 })).toThrow('keep €1,499');
+    game = act(act(game, 'ben', { type: 'borrow', amount: 20 }), 'ben', { type: 'repayBank', amount: 100 });
+    game = act(game, 'cleo', { type: 'passBid' });
+    expect(game.state.holdings.paris!.ownerId).toBe('ben');
+    expect(playerById(game.state, 'ben')).toMatchObject({ cash: 11, bankPrincipalOwed: 22, bankInterestOwed: 0 });
+    assertInvariants(game);
+  });
+
   it('loses money on every round of borrow, buy shares, repay and sell', () => {
     for (const principal of [1, 9, 100, 1070]) {
       let game = setCash(rich, 'anna', 6000);

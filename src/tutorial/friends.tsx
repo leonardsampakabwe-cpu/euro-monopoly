@@ -51,7 +51,7 @@ const guestsOf = [{ name: 'Zoe', color: 'purple' }, { name: 'Bruno', color: 'blu
 export function RoomScreen({ guests, step }: { guests: number; step: 'copy' | 'wait' | 'start' }) {
   const show = useDirector();
   const piece = useView((view) => view.piece);
-  const others = (['car', 'balloon', 'dog'] as const).filter((other) => other !== piece);
+  const others = (['car', 'balloon', 'penguin'] as const).filter((other) => other !== piece);
   const players = [{ name: 'You', color: 'red' as const, piece }, ...guestsOf.slice(0, guests).map((guest, index) => ({ ...guest, piece: others[index]! }))];
   return (
     <Window address={`/?room=${CODE}`}>

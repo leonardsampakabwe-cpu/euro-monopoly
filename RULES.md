@@ -88,7 +88,7 @@ No bucket and no player's cash is ever negative.
 - The most a player can borrow is `min(availableCredit, max(0, operatingReserve - goReserve))`.
 - Loans are paid 100% from `operatingReserve`, never from `marketBackingPool`.
 - `interestFee = ceil(principal × 0.10)` is added to `bankInterestOwed` immediately.
-- Borrowing is allowed on your turn or during a debt check.
+- Players may borrow and repay at any time, also on someone else's turn (decided by the game owner). **[Added]** Repaying has the same two limits as building: pay what you owe first, and keep the money for a highest bid. Borrowing is always allowed, up to the limit above.
 - Repayments pay interest first, then principal.
   - Interest is Bank income, split 50/50.
   - Principal goes 100% back to `operatingReserve`, so loans cannot be used to push up the share price.
@@ -101,7 +101,7 @@ No bucket and no player's cash is ever negative.
 
 - Any player may offer a whole amount to another player. Both must agree, and the lender must have the cash.
 - Loans are stored in `p2pLoans` as `{ id, lenderId, borrowerId, remainingAmount, collateralTileId }`.
-- The borrower may repay any part on their turn.
+- The borrower may repay any part at any time, with the same two limits as repaying the Bank.
 
 ### 6.1 Secured loans (approved extra)
 
@@ -180,7 +180,7 @@ The same ranking is shown during the game, and opening a player shows what their
 
 Before the game starts, each player can change their name and pick a piece and a color. No two players can have the same one, and anyone who does not pick gets a free one. None of this changes the rules.
 
-- **Pieces:** ship, dog, rider on a horse, car, sleigh, rocket, hot-air balloon and T. rex.
+- **Pieces:** ship, penguin, rider on a horse, car, sleigh, rocket, hot-air balloon and T. rex.
 - **Colors:** red, blue, green, orange, purple, teal, pink and brown.
 
 This page also shows where all the money will be at the start (section 2).

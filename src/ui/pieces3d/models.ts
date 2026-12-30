@@ -1,6 +1,6 @@
 import {
   BoxGeometry, CapsuleGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, FrontSide, Group, LatheGeometry,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
+  MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
   type BufferGeometry, type Material, type Object3D,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -10,7 +10,7 @@ import type { Piece } from '../../engine';
 
 /** What a model needs to know to move its parts. */
 export interface Pose {
-  /** Seconds. Drives waving, wagging and flickering. */
+  /** Seconds. Drives waving, breathing and flickering. */
   time: number;
   /** 0 standing still, 1 at full speed. */
   motion: number;
@@ -137,50 +137,80 @@ function ship(color: string): PieceModel {
   };
 }
 
-function dog(color: string): PieceModel {
+/** Waits on its feet, and slides over the board on its belly. */
+function penguin(color: string): PieceModel {
   const root = new Group();
-  const fur = paint('#d9954a', { roughness: 0.9 });
-  const pale = paint('#fbe6c4', { roughness: 0.9 });
-  const brown = paint('#7a4722', { roughness: 0.9 });
-  const black = paint(DARK, { roughness: 0.3 });
-  const body = joint(root, [0, 0.82, 0]);
-  add(body, new CapsuleGeometry(0.29, 0.72, 8, 18), fur, [0, 0, 0], [0, 0, Math.PI / 2]);
-  add(body, new CapsuleGeometry(0.325, 0.22, 8, 20), paint(color), [-0.08, 0.02, 0], [0, 0, Math.PI / 2]);
-  add(body, ball(0.26), pale, [0.46, -0.05, 0]);
+  const coat = paint('#26364a', { roughness: 0.55 });
+  const white = paint('#ffffff', { roughness: 0.7 });
+  const orange = paint('#f59a23', { roughness: 0.5 });
+  const black = paint(DARK, { roughness: 0.2 });
+  const wool = paint(color, { roughness: 0.95 });
+  const fluff = paint(CREAM, { roughness: 1 });
+  const egg = (x: number, y: number, z: number) => ball(1).scale(x, y, z);
+  // Finer, so the edge between dark and white is smooth.
+  const smoothEgg = (x: number, y: number, z: number) => new SphereGeometry(1, 48, 36).scale(x, y, z);
 
-  const head = joint(body, [0.6, 0.36, 0]);
-  add(head, rod(0.17, 0.2, 0.34), fur, [-0.08, -0.12, 0], [0, 0, 0.5]);
-  add(head, new TorusGeometry(0.2, 0.045, 8, 20), paint(color), [-0.03, -0.08, 0], [Math.PI / 2, 0.45, 0]);
-  add(head, rounded(0.5, 0.46, 0.5, 0.18), fur, [0.08, 0.2, 0]);
-  add(head, rounded(0.34, 0.24, 0.3, 0.11), pale, [0.38, 0.1, 0]);
-  add(head, ball(0.075), black, [0.56, 0.18, 0]);
+  const body = joint(root, [0, 0.74, 0]);
+  add(body, smoothEgg(0.48, 0.64, 0.5), coat);
+  add(body, smoothEgg(0.42, 0.54, 0.41), white, [0.11, -0.05, 0]);
+  add(body, new ConeGeometry(0.13, 0.34, 12), coat, [-0.42, -0.46, 0], [0, 0, 2.2]);
+  const feet = [-1, 1].map((side) => {
+    const foot = joint(body, [0.06, -0.6, side * 0.22]);
+    add(foot, rounded(0.42, 0.11, 0.27, 0.05), orange, [0.12, -0.07, 0]);
+    for (const toe of [-0.09, 0, 0.09]) add(foot, ball(0.055), orange, [0.33, -0.08, toe]);
+    return { foot, side };
+  });
+
+  const head = joint(body, [0.02, 0.5, 0]);
+  add(head, smoothEgg(0.4, 0.4, 0.4), coat, [0, 0.22, 0]);
   for (const side of [-1, 1]) {
-    add(head, ball(0.05), black, [0.31, 0.29, side * 0.15]);
-    add(head, rounded(0.2, 0.4, 0.1, 0.05), brown, [0, 0.17, side * 0.28], [side * -0.2, 0, 0.12]);
+    add(head, smoothEgg(0.22, 0.24, 0.2), white, [0.19, 0.2, side * 0.14]);
+    add(head, ball(0.066), black, [0.385, 0.27, side * 0.15]);
+    add(head, ball(0.022), white, [0.435, 0.3, side * 0.135]);
+    add(head, egg(0.03, 0.045, 0.06), paint('#f7a8a8'), [0.34, 0.12, side * 0.24]);
   }
-  const tongue = add(head, rounded(0.2, 0.04, 0.14, 0.02), paint('#ef6f7f'), [0.46, -0.04, 0], [0, 0, -0.5]);
+  add(head, new ConeGeometry(0.1, 0.3, 14).scale(1, 1, 1.25), orange, [0.5, 0.16, 0], [0, 0, -Math.PI / 2 - 0.12]);
+  const hat = joint(head, [-0.04, 0.34, 0]);
+  hat.rotation.z = 0.16;
+  add(hat, new SphereGeometry(0.4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.02, 1), wool, [0, 0.05, 0]);
+  add(hat, new TorusGeometry(0.385, 0.075, 10, 28), fluff, [0, 0.06, 0], [Math.PI / 2, 0, 0]);
+  add(hat, ball(0.13), fluff, [0, 0.52, 0]);
 
-  const tail = joint(body, [-0.6, 0.14, 0]);
-  add(tail, new CapsuleGeometry(0.065, 0.36, 6, 10), fur, [-0.13, 0.2, 0], [0, 0, 0.6]);
-  const legs = ([[0.4, 0.17, 0], [0.4, -0.17, 0.5], [-0.42, 0.17, Math.PI], [-0.42, -0.17, Math.PI + 0.5]] as const).map(([x, z, offset]) => {
-    const leg = joint(root, [x, 0.7, z]);
-    add(leg, rod(0.105, 0.075, 0.62), fur, [0, -0.33, 0]);
-    add(leg, rounded(0.24, 0.13, 0.18, 0.06), pale, [0.04, -0.63, 0]);
-    return { leg, offset };
+  add(body, new TorusGeometry(0.36, 0.105, 12, 28), wool, [0.02, 0.45, 0], [Math.PI / 2, 0, 0]);
+  const scarf = [0, 1].map((index) => {
+    const end = joint(body, [-0.37, 0.42, -0.11 + index * 0.2]);
+    add(end, rounded(0.07, 0.5, 0.17, 0.03), wool, [-0.05, -0.24, 0]);
+    add(end, rounded(0.075, 0.09, 0.175, 0.03), fluff, [-0.05, -0.47, 0]);
+    return end;
+  });
+  const wings = [-1, 1].map((side) => {
+    const wing = joint(body, [0, 0.3, side * 0.45]);
+    add(wing, egg(0.17, 0.4, 0.065), coat, [0, -0.32, side * 0.03]);
+    return { wing, side };
   });
   return {
     root,
     pose({ time, motion, distance }) {
-      const bound = Math.abs(swing(distance, 4.4));
-      body.position.y = 0.82 + bound * 0.24 * motion;
-      body.rotation.z = swing(distance, 2.2) * 0.16 * motion;
-      head.rotation.z = -body.rotation.z * 0.8 + Math.sin(time * 1.4) * 0.05;
-      tail.rotation.x = Math.sin(time * (7 + motion * 12)) * 0.55;
-      tongue.visible = motion > 0.1;
-      for (const { leg, offset } of legs) {
-        leg.rotation.z = swing(distance, 2.2, offset) * 0.95 * motion;
-        leg.position.y = 0.7 + bound * 0.24 * motion;
+      // Down on the belly soon after leaving, and up again just before it stops.
+      const slide = MathUtils.smoothstep(motion, 0.12, 0.75);
+      const waddle = Math.sin(time * 13) * Math.sin(Math.PI * Math.min(1, motion)) * 0.16;
+      const hop = Math.abs(swing(distance, 5)) * slide;
+      body.rotation.set(swing(distance, 4.4) * 0.2 * slide + waddle + Math.sin(time * 1.5) * 0.035 * (1 - slide), 0, -1.42 * slide + swing(distance, 2.5) * 0.06 * slide);
+      body.position.set(-0.28 * slide, 0.74 - 0.27 * slide + hop * 0.16, 0);
+      // Keeps looking ahead while it lies down.
+      head.rotation.z = 1.12 * slide + Math.sin(time * 1.3) * 0.05;
+      head.rotation.y = Math.sin(time * 0.8) * 0.28 * (1 - slide);
+      for (const { wing, side } of wings) {
+        wing.rotation.x = side * -(0.28 + Math.sin(time * 2.4) * 0.12 * (1 - slide) + slide * (0.75 + Math.sin(time * 15) * 0.3));
+        wing.rotation.z = -0.25 * slide;
       }
+      for (const { foot, side } of feet) {
+        foot.rotation.z = -1.1 * slide + Math.sin(time * 16 + side) * 0.3 * slide;
+      }
+      scarf.forEach((end, index) => {
+        end.rotation.z = -0.36 - slide * (0.55 + Math.sin(time * 14 + index) * 0.22);
+        end.rotation.x = Math.sin(time * (1.7 + slide * 9) + index * 1.4) * (0.08 + slide * 0.2);
+      });
     },
   };
 }
@@ -488,7 +518,7 @@ function dinosaur(color: string): PieceModel {
   };
 }
 
-const builders: Record<Piece, (color: string) => PieceModel> = { ship, dog, horse, car, sleigh, rocket, balloon, dinosaur };
+const builders: Record<Piece, (color: string) => PieceModel> = { ship, penguin, horse, car, sleigh, rocket, balloon, dinosaur };
 
 /** Builds a piece. `color` is a normal CSS color, not a variable. */
 export function buildPiece(piece: Piece, color: string): PieceModel {
