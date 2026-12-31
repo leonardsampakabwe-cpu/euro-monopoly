@@ -113,7 +113,7 @@ No bucket and no player's cash is ever negative.
 
 - Players may trade cash, properties and Get Out of Jail Free cards. Both must agree.
 - **[Added]** Buildings stay on a property when it is traded, since every tile is independent.
-- **[Added]** Loan and trade offers can be made at any time except during an auction. They are checked again when accepted, and they expire when the turn ends. A new offer replaces your earlier one of the same kind to the same player.
+- **[Added]** Loan and trade offers can be made at any time except during an auction or while the Bank is asking who joins one. They are checked again when accepted, and they expire when the turn ends. A new offer replaces your earlier one of the same kind to the same player.
 
 ## 8. Debt and bankruptcy
 
@@ -142,6 +142,14 @@ No bucket and no player's cash is ever negative.
 - **Unowned property:** buy it at its price. If you decline, it is auctioned to the other players. Bidding goes round the table from the next player. Bids start at €1, and a player who passes is out.
   - The player who sends a property to auction cannot bid on it (decided by the game owner).
   - With only two players left in the game there are no auctions (decided by the game owner). A property that is not bought stays with the Bank at its full price, until someone lands on it.
+- **[Added] Auctions of the Bank** (asked for by the game owner). Later in the game, the Bank sometimes auctions a property that nobody owns.
+  - It can happen when a new round starts, from round 10. In a shorter game it starts sooner: after a third of the rounds or of the time. Each round has a 35% chance. The property is picked at random.
+  - Everyone is asked at the same time and either joins or skips, including the player whose turn it is. Joining takes enough cash for the first bid. Players can borrow or sell shares first.
+  - Nobody can be alone in an auction. With fewer than two players, or if only one is left before anyone has bid, there is no sale. The Bank only offers what at least two players can pay for.
+  - The first bid is at least the full price on the board, so nobody gets a property cheaply to trade it on. Real Monopoly has no such minimum: there, bidding can start at any price.
+  - It also works with two players, because both can join. When it is over, the round starts as usual.
+  - Online, a player who has been offline for 20 seconds skips it once everyone else has answered.
+  - The numbers are in `data/bank.json` under `bankAuctions`.
 - **Stations:** rent is €25, €50, €100 or €200 for 1 to 4 owned.
 - **Utilities:** rent is 4 × the dice with one owned, 10 × with both.
 - **Jail** (decided by the game owner): on your turn you have three chances to roll doubles. Before each roll you can also pay €50 or use a Get Out of Jail Free card. After three rolls without doubles you have to pay €50. Doubles, the €50 and the card all do the same: they only get you out. You stay on the jail tile, do not roll again, and move on your next turn. You still collect rent, and you do not collect GO on the way in.

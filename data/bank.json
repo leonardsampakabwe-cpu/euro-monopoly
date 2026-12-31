@@ -13,5 +13,6 @@
   "hotels": 12,
   "startingCash": 1500,
   "goSalary": 200,
-  "jailFine": 50
+  "jailFine": 50,
+  "bankAuctions": { "fromRound": 10, "chancePercent": 35, "startPricePercent": 100 }
 }

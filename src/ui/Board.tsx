@@ -211,12 +211,15 @@ export function Board({ game, rolling, onOpen, children }: {
   const [flat, setFlat] = useState(false);
   const { state, data } = game;
   const current = activePlayers(state).find((player) => player.id === state.currentPlayerId);
+  const { phase } = state;
+  // The Bank can auction any property, so show which one it is.
+  const offered = phase.type === 'auctionInvite' || (phase.type === 'auction' && phase.byBank) ? phase.tileId : null;
   return (
     <div className="@container relative aspect-square w-full rounded-lg bg-board shadow-xl">
       <div className="grid size-full overflow-hidden rounded-lg" style={{ gridTemplateColumns: TRACKS, gridTemplateRows: TRACKS }}>
         {data.board.tiles.map((tile, index) => (
           <TileButton
-            key={tile.id} game={game} tile={tile} index={index} highlighted={current?.position === index} flat={flat}
+            key={tile.id} game={game} tile={tile} index={index} highlighted={offered ? tile.id === offered : current?.position === index} flat={flat}
             onOpen={onOpen} onPeek={setPeek}
           />
         ))}

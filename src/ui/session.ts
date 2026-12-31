@@ -33,6 +33,12 @@ export function viewerOf(session: Session): string {
   return session.meId ?? playerToAct(session.game.state).id;
 }
 
+/** Who has to act now, seen from this screen. Everyone answers an invite of the Bank at the same time, so there you come first. */
+export function actorOf({ game: { state }, meId }: Session): string {
+  if (meId !== null && state.phase.type === 'auctionInvite' && state.phase.waiting.includes(meId)) return meId;
+  return playerToAct(state).id;
+}
+
 /**
  * For what nobody has to wait for. On a shared screen everyone can do it, so there the player can be
  * chosen, starting with the one who has to act.

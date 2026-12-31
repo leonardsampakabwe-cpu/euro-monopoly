@@ -198,7 +198,7 @@ async function tryDice(run: Run): Promise<void> {
 }
 
 const auction: Chapter = {
-  title: 'Going once, going twice', name: 'Auction', lines: 14,
+  title: 'Going once, going twice', name: 'Auction', lines: 19,
   async play(run) {
     const spot = SPOT.dearest;
     const id = idOf(spot);
@@ -254,6 +254,37 @@ const auction: Chapter = {
     }
     run.look();
     await run.say('With only two players left there are no auctions. Then a city you do not buy stays with the Bank, for the full price.', 'calm');
+
+    // The Bank holds one itself.
+    const offered = SPOT.dearest;
+    const startPrice = priceOf(offered);
+    run.setGame(edit(newStory(run.piece), (state) => {
+      place(state, { [ME]: 12, [ZOE]: 22, [BRUNO]: 32 });
+      turnOf(state, ME);
+      state.phase = { type: 'auctionInvite', tileId: idOf(offered), startPrice, waiting: [ME, ZOE, BRUNO], joined: [] };
+    }));
+    run.sound('gavel');
+    run.look({ at: [offered], zoom: 1.8 });
+    await run.say(`Surprise! Later in the game, the Bank sometimes auctions a city that nobody owns. Today: ${nameOf(offered)}!`, 'wow');
+    run.look();
+    run.picture(<AuctionBlock />);
+    await run.say(`The bidding starts at the normal price, ${euro(startPrice)}. So no cheap tricks!`, 'sly');
+    const joins = await run.ask('Everyone may choose: join, or skip it. What do you do?', { join: 'Join the auction', skip: 'No thanks' }, { mood: 'calm' });
+    run.act(ME, { type: joins === 'join' ? 'joinAuction' : 'skipAuction' });
+    run.act(BRUNO, { type: 'skipAuction' });
+    if (joins === 'join') {
+      run.act(ZOE, { type: 'joinAuction' });
+      run.act(ME, { type: 'bid', amount: startPrice });
+      run.act(ZOE, { type: 'passBid' });
+      run.picture(null);
+      run.coins(ME, BANK, 10);
+      run.sound('fanfare');
+      await run.say(`Zoe joins too. You bid ${euro(startPrice)}, and she gives up. ${nameOf(offered)} is yours!`, 'happy');
+    } else {
+      run.picture(null);
+      await run.say('Bruno skips it too. Then Zoe would be alone, so there is no auction.', 'calm');
+    }
+    await run.say('Remember: nobody can be alone in an auction. At least two players must join.', 'calm');
   },
 };
 

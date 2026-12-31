@@ -113,7 +113,11 @@ export function createApp(rooms = new Rooms()): HttpServer {
   }
 
   const cleanup = setInterval(() => rooms.removeOldRooms(), 60 * 60 * 1000);
-  http.on('close', () => { clearInterval(cleanup); });
+  const answers = setInterval(() => rooms.skipAbsent().forEach(broadcast), 2000);
+  http.on('close', () => {
+    clearInterval(cleanup);
+    clearInterval(answers);
+  });
   return http;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../data';
 import {
-  activePlayers, createGame, creditLimit, holdingOf, maxBankLoan, playerById, propertiesOf, RuleError, totalBankDebt, withoutPlayer,
+  activePlayers, createGame, creditLimit, holdingOf, lowestBid, maxBankLoan, playerById, propertiesOf, RuleError, totalBankDebt, withoutPlayer,
   type Game,
 } from './index';
 import { randomInt } from './random';
@@ -35,9 +35,10 @@ function randomMove(game: Game, random: { randomSeed: number }): [string, Move] 
     if (tile) return [builder.id, { type: 'build', tileId: tile.id, levels: upTo(5) }];
   }
 
+  if (phase.type === 'auctionInvite') return [pick(phase.waiting)!, { type: chance(75) ? 'joinAuction' : 'skipAuction' }];
   if (phase.type === 'auction') {
     const bidder = playerById(state, phase.bidders[0]!);
-    const amount = phase.highBid + upTo(60);
+    const amount = lowestBid(phase) - 1 + upTo(60);
     return [bidder.id, chance(60) && amount <= bidder.cash ? { type: 'bid', amount } : { type: 'passBid' }];
   }
 
@@ -108,6 +109,11 @@ describe('random full games', () => {
           continue;
         }
         moves++;
+        if (phase.type === 'auction' && phase.byBank && game.state.phase.type === 'turn') {
+          seen.add('auction of the Bank');
+          const { ownerId } = game.state.holdings[phase.tileId]!;
+          if (ownerId !== null) seen.add('auction of the Bank won');
+        }
         seen.add(move.type === 'build' ? `build during ${phase.type}` : move.type);
         if (['build', 'buyShares', 'sellShares', 'borrow', 'repayBank', 'repayPlayer'].includes(move.type) && playerId !== currentPlayerId) {
           seen.add(`${move.type} in the turn of someone else`);
@@ -124,13 +130,13 @@ describe('random full games', () => {
     expect(moves).toBeGreaterThan(10_000);
     // Proves the random games really reached every part of the rules.
     expect([...seen].sort()).toEqual([
-      'acceptOffer', 'bid', 'borrow', 'borrow in the turn of someone else', 'build during auction', 'build during buyDecision', 'build during debt', 'build during turn',
+      'acceptOffer', 'auction of the Bank', 'auction of the Bank won', 'bid', 'borrow', 'borrow in the turn of someone else', 'build during auction', 'build during auctionInvite', 'build during buyDecision', 'build during debt', 'build during turn',
       'build in the turn of someone else', 'buyProperty', 'buyShares',
-      'buyShares in the turn of someone else', 'cancelOffer', 'declareBankruptcy', 'declineProperty', 'endTurn',
+      'buyShares in the turn of someone else', 'cancelOffer', 'declareBankruptcy', 'declineProperty', 'endTurn', 'joinAuction',
       'offerLoan', 'offerTrade', 'passBid', 'payDebt', 'payJailFine', 'printed GO money', 'repayBank',
       'repayBank in the turn of someone else', 'repayPlayer', 'repayPlayer in the turn of someone else', 'rollDice',
       'secured loan', 'sellBuildings', 'sellDeed', 'sellShares',
-      'sellShares in the turn of someone else', 'stripped collateral', 'useJailCard',
+      'sellShares in the turn of someone else', 'skipAuction', 'stripped collateral', 'useJailCard',
     ]);
   }, 300_000);
 
@@ -159,7 +165,7 @@ describe('random full games', () => {
         if (phase.type !== 'gameOver' && playerById(game.state, currentPlayerId).bankrupt) expect.fail('A player who is out has the turn');
       }
     }
-    expect([...phases].sort()).toEqual(['auction', 'buyDecision', 'debt', 'turn']);
+    expect([...phases].sort()).toEqual(['auction', 'auctionInvite', 'buyDecision', 'debt', 'turn']);
   }, 120_000);
 
   it('replays exactly the same from the same seed', () => {

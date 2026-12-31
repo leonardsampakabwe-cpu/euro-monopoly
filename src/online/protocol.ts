@@ -17,6 +17,8 @@ export const moveSchema = z.discriminatedUnion('type', [
   plain('buyProperty'),
   plain('declineProperty'),
   plain('passBid'),
+  plain('joinAuction'),
+  plain('skipAuction'),
   plain('payDebt'),
   plain('declareBankruptcy'),
   z.strictObject({ type: z.literal('bid'), amount }),

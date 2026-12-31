@@ -125,6 +125,7 @@ export function AuctionBlock() {
   const { state } = useView((view) => view.game);
   // The last bid stays in sight for a moment when the auction is over.
   const last = useRef<{ bid: number; leader: string | null; spot: string } | null>(null);
+  if (state.phase.type === 'auctionInvite') last.current = { bid: 0, leader: null, spot: state.phase.tileId };
   if (state.phase.type === 'auction') last.current = { bid: state.phase.highBid, leader: state.phase.highBidderId, spot: state.phase.tileId };
   if (!last.current) return null;
   const { bid, leader, spot } = last.current;

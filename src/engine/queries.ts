@@ -1,6 +1,6 @@
 import type { StreetTile, Tile } from '../data/schema';
 import { floorEuro } from './money';
-import { RuleError, type Game, type GameState, type Holding, type Player } from './types';
+import { RuleError, type Game, type GameState, type Holding, type Phase, type Player } from './types';
 
 export const HOTEL_LEVEL = 5;
 
@@ -28,9 +28,15 @@ export function auctionsAllowed(state: GameState): boolean {
   return activePlayers(state).length > 2;
 }
 
-/** The one player the game is waiting for. */
+/** The least that the next bid can be. */
+export function lowestBid({ highBid, highBidderId, startPrice }: Extract<Phase, { type: 'auction' }>): number {
+  return highBidderId === null ? startPrice : highBid + 1;
+}
+
+/** The one player the game is waiting for. For an auction of the Bank, the first of those who still have to answer. */
 export function playerToAct(state: GameState): Player {
   if (state.phase.type === 'debt') return playerById(state, state.debts[0]!.debtorId);
+  if (state.phase.type === 'auctionInvite') return playerById(state, state.phase.waiting[0]!);
   if (state.phase.type === 'auction') return playerById(state, state.phase.bidders[0]!);
   return playerById(state, state.currentPlayerId);
 }

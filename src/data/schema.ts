@@ -65,6 +65,14 @@ const bankSchema = z.strictObject({
   startingCash: euro,
   goSalary: euro,
   jailFine: euro,
+  /** Auctions of unsold properties, held by the Bank itself. */
+  bankAuctions: z.strictObject({
+    fromRound: z.int().positive(),
+    /** The chance of one at the start of each round. */
+    chancePercent: z.int().min(0).max(100),
+    /** The first bid, as a part of the price on the board. */
+    startPricePercent: z.int().min(1).max(1000),
+  }),
 });
 
 export type Board = z.infer<typeof boardSchema>;

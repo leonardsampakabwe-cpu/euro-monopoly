@@ -190,6 +190,7 @@ function playerToActOrNull(game: Game) {
 function CompactCenter({ game, dice }: { game: Game; dice: DiceView | null }) {
   const actor = playerToActOrNull(game);
   if (!actor) return null;
+  if (game.state.phase.type === 'auctionInvite') return <p className="text-center font-bold">The Bank holds an auction</p>;
   return (
     <div className="flex flex-col items-center gap-1 text-center">
       <span className="flex items-center gap-2 font-bold"><PlayerDot state={game.state} playerId={actor.id} />{actor.name}</span>
@@ -224,6 +225,9 @@ function Players({ session, onRemove }: { session: Session; onRemove: (playerId:
   const actor = playerToActOrNull(game);
   const ranking = standings(game);
   const allEqual = ranking.every(({ rank }) => rank === 1);
+  // Online, everyone answers an invite of the Bank at the same time.
+  const isToAct = (player: Player) => (session.meId !== null && state.phase.type === 'auctionInvite'
+    ? state.phase.waiting.includes(player.id) : player === actor);
 
   function status(player: Player): string {
     if (player.removed) return 'Left the game';
@@ -246,7 +250,7 @@ function Players({ session, onRemove }: { session: Session; onRemove: (playerId:
         {state.players.map((player) => {
           const open = openId === player.id && !player.bankrupt;
           return (
-            <li key={player.id} className={`-mx-3 px-3 py-2 ${player === actor ? 'bg-accent/35' : ''} ${player.bankrupt ? 'opacity-60' : ''}`}>
+            <li key={player.id} className={`-mx-3 px-3 py-2 ${isToAct(player) ? 'bg-accent/35' : ''} ${player.bankrupt ? 'opacity-60' : ''}`}>
               <div className="flex items-center gap-2">
                 <button
                   type="button" disabled={player.bankrupt} aria-expanded={player.bankrupt ? undefined : open}

@@ -102,8 +102,14 @@ export type Phase =
   /** The current player may trade, borrow, and roll or end the turn. */
   | { type: 'turn' }
   | { type: 'buyDecision'; tileId: string }
-  /** bidders[0] bids or passes next. */
-  | { type: 'auction'; tileId: string; bidders: string[]; highBid: number; highBidderId: string | null }
+  /** The Bank asks everyone to join its auction. The players in `waiting` answer in any order. */
+  | { type: 'auctionInvite'; tileId: string; startPrice: number; waiting: string[]; joined: string[] }
+  /** bidders[0] bids or passes next. The first bid is at least `startPrice`. */
+  | {
+    type: 'auction'; tileId: string; bidders: string[]; highBid: number; highBidderId: string | null; startPrice: number;
+    /** Held by the Bank itself, not because a player declined the property. */
+    byBank: boolean;
+  }
   /** The debtor of debts[0] must raise cash and pay, or go bankrupt. */
   | { type: 'debt' }
   | { type: 'gameOver'; winnerIds: string[] };
@@ -160,6 +166,8 @@ export type Action = { playerId: string } & (
   | { type: 'declineProperty' }
   | { type: 'bid'; amount: number }
   | { type: 'passBid' }
+  | { type: 'joinAuction' }
+  | { type: 'skipAuction' }
   | { type: 'build'; tileId: string; levels: number }
   | { type: 'sellBuildings'; tileId: string; levels: number }
   | { type: 'sellDeed'; tileId: string }

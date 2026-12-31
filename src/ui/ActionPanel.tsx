@@ -1,21 +1,22 @@
 import { useState } from 'react';
 import {
-  auctionsAllowed, cardById, holdingOf, isPledged, MAX_JAIL_ROLLS, playerById, playerToAct, propertiesOf, propertyById, tileUnder,
-  type Game,
+  activePlayers, auctionsAllowed, cardById, holdingOf, isPledged, lowestBid, MAX_JAIL_ROLLS, playerById, playerToAct, propertiesOf, propertyById, tileUnder,
+  type Game, type Phase,
 } from '../engine';
 import { Dice } from './Dice';
 import { euro } from './format';
 import { Button, inputClass, PlayerDot } from './parts';
-import { canControl, canUpgrade, whyNot, type Move, type Session } from './session';
+import { actorOf, canControl, canUpgrade, whyNot, type Move, type Session } from './session';
 import type { DiceView } from './useDiceRoll';
 
-function BidForm({ highBid, cash, onBid, onPass }: {
-  highBid: number; cash: number; onBid: (amount: number) => void; onPass: () => void;
+function BidForm({ lowest, isFirst, cash, onBid, onPass }: {
+  lowest: number; isFirst: boolean; cash: number; onBid: (amount: number) => void; onPass: () => void;
 }) {
   const [value, setValue] = useState('');
   const amount = Number(value);
-  const valid = Number.isInteger(amount) && amount > highBid && amount <= cash;
-  const steps = [1, 10, 50].map((step) => highBid + step).filter((bid) => bid <= cash);
+  const valid = Number.isInteger(amount) && amount >= lowest && amount <= cash;
+  // Round amounts: on top of the first price, or of the bid to beat.
+  const steps = (isFirst && lowest > 1 ? [0, 10, 50].map((step) => lowest + step) : [1, 10, 50].map((step) => lowest - 1 + step)).filter((bid) => bid <= cash);
   return (
     <form className="flex flex-col items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (valid) { onBid(amount); setValue(''); } }}>
       <div className="flex flex-wrap justify-center gap-2">
@@ -23,7 +24,7 @@ function BidForm({ highBid, cash, onBid, onPass }: {
       </div>
       <div className="flex gap-2">
         <input
-          type="number" inputMode="numeric" min={highBid + 1} max={cash} aria-label="Your bid in euros" placeholder="Other bid"
+          type="number" inputMode="numeric" min={lowest} max={cash} aria-label="Your bid in euros" placeholder="Other bid"
           className={`${inputClass} max-w-32`} value={value} onChange={(event) => setValue(event.target.value)}
         />
         <Button type="submit" variant="primary" disabled={!valid}>Bid</Button>
@@ -53,7 +54,9 @@ export function ActionPanel({ session, dice, rollingCard, showDice, onOpenTile, 
     );
   }
 
-  const actor = playerToAct(state);
+  const actor = playerById(state, actorOf(session));
+  if (phase.type === 'auctionInvite') return <Invite session={session} invite={phase} />;
+
   const mine = canControl(session, actor.id);
   const send = (move: Move) => session.send(actor.id, move);
   const tile = tileUnder(game, actor);
@@ -91,7 +94,7 @@ export function ActionPanel({ session, dice, rollingCard, showDice, onOpenTile, 
     if (phase.type === 'auction') {
       return (
         <BidForm
-          highBid={phase.highBid} cash={actor.cash}
+          lowest={lowestBid(phase)} isFirst={phase.highBidderId === null} cash={actor.cash}
           onBid={(amount) => send({ type: 'bid', amount })} onPass={() => send({ type: 'passBid' })}
         />
       );
@@ -131,6 +134,57 @@ export function ActionPanel({ session, dice, rollingCard, showDice, onOpenTile, 
   }
 }
 
+/** The Bank offers a property that nobody owns. Everyone says whether they join the bidding. */
+function Invite({ session, invite }: { session: Session; invite: Extract<Phase, { type: 'auctionInvite' }> }) {
+  const { game } = session;
+  const { state, data } = game;
+  const { tileId, startPrice, waiting, joined } = invite;
+  const tile = propertyById(game, tileId);
+  const actor = playerById(state, actorOf(session));
+  const mine = canControl(session, actor.id);
+  const problem = whyNot(game, actor.id, { type: 'joinAuction' });
+  const answers = activePlayers(state).map((player) => ({
+    player, answer: joined.includes(player.id) ? 'Joins' : !waiting.includes(player.id) ? 'Skips' : session.offlineIds.has(player.id) ? 'Offline' : 'Deciding',
+  }));
+
+  return (
+    <div className="flex w-full flex-col items-center gap-3 text-center">
+      <h2 className="text-xl font-bold">The Bank holds an auction</h2>
+      <div className="auction-deed w-64 max-w-full overflow-hidden rounded-lg border border-line bg-white shadow-lg">
+        <p
+          className="px-4 py-2 font-condensed text-3xl font-semibold"
+          style={{ backgroundColor: tile.type === 'street' ? data.board.groupColors[tile.group] : 'var(--color-board)' }}
+        >
+          {tile.name}
+        </p>
+        <p className="px-4 py-3">Bidding starts at <strong className="block text-4xl font-bold tabular-nums">{euro(startPrice)}</strong></p>
+      </div>
+      <ul className="flex flex-wrap justify-center gap-x-4 gap-y-2" aria-label="Who joins">
+        {answers.map(({ player, answer }) => (
+          <li key={player.id} className={`flex items-center gap-2 text-left text-sm ${answer === 'Skips' ? 'opacity-50' : ''}`}>
+            <PlayerDot state={state} playerId={player.id} />
+            <span><span className="block font-semibold">{player.name}</span>{answer}</span>
+          </li>
+        ))}
+      </ul>
+      {mine ? (
+        <>
+          {session.meId === null && <p><strong>{actor.name}</strong>, do you want to join?</p>}
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="primary" disabled={!!problem} onClick={() => session.send(actor.id, { type: 'joinAuction' })}>Join the auction</Button>
+            <Button onClick={() => session.send(actor.id, { type: 'skipAuction' })}>No thanks</Button>
+          </div>
+          <p className="text-sm text-balance text-muted">
+            {problem ? `${session.meId ? 'You have' : `${actor.name} has`} ${euro(actor.cash)}. ${problem}` : 'It only goes ahead if at least two players join.'}
+          </p>
+        </>
+      ) : (
+        <p className="text-muted">Waiting for the others to decide.</p>
+      )}
+    </div>
+  );
+}
+
 /** Lets someone who is watching a player in debt offer exactly what is missing. */
 function LendButton({ session, meId }: { session: Session; meId: string }) {
   const { state } = session.game;
@@ -159,7 +213,7 @@ function Situation({ game }: { game: Game }) {
     return (
       <p>
         <strong>{tile.name}</strong> is up for auction. Usual price {euro(tile.price)}.<br />
-        {leader ? <>{leader} leads with <strong>{euro(phase.highBid)}</strong>.</> : 'No bids yet.'}
+        {leader ? <>{leader} leads with <strong>{euro(phase.highBid)}</strong>.</> : `No bids yet.${phase.byBank ? ` The first bid is at least ${euro(phase.startPrice)}.` : ''}`}
       </p>
     );
   }

@@ -4,10 +4,10 @@ import { record } from './log';
 import { euro } from './money';
 import { removeBuildings } from './property';
 import {
-  activePlayers, auctionsAllowed, holdingOf, HOTEL_LEVEL, isProperty, playerById, propertiesOf, propertyById, rentFor, sharePrice,
+  activePlayers, auctionsAllowed, holdingOf, HOTEL_LEVEL, isProperty, lowestBid, playerById, propertiesOf, propertyById, rentFor, sharePrice,
   shareValue, standings, type RentModifiers,
 } from './queries';
-import { rollTwoDice } from './random';
+import { randomInt, rollTwoDice } from './random';
 import { rescueOptions } from './rescue';
 import { RuleError, type Game, type GameState, type Player } from './types';
 
@@ -290,11 +290,68 @@ function startAuction(game: Game, tileId: string): void {
     return;
   }
   // Bidding goes round the table, starting with the player after the one who declined and leaving that one out.
-  const ids = activePlayers(state).map((player) => player.id);
-  const declined = ids.indexOf(state.currentPlayerId);
-  const bidders = [...ids.slice(declined + 1), ...ids.slice(0, declined)];
-  state.phase = { type: 'auction', tileId, bidders, highBid: 0, highBidderId: null };
+  const [, ...bidders] = roundTheTable(state);
+  state.phase = { type: 'auction', tileId, bidders, highBid: 0, highBidderId: null, startPrice: 1, byBank: false };
   advanceAuction(game);
+}
+
+/** The players in the game, starting with the one whose turn it is. */
+function roundTheTable(state: GameState): string[] {
+  const ids = activePlayers(state).map((player) => player.id);
+  const from = ids.indexOf(state.currentPlayerId);
+  return [...ids.slice(from), ...ids.slice(0, from)];
+}
+
+/** Later in the game, the Bank sometimes offers a property that nobody owns, at the start of a round. */
+function maybeInviteToAuction(game: Game, now: number): void {
+  const { data, state } = game;
+  const { fromRound, chancePercent, startPricePercent } = data.bank.bankAuctions;
+  const { endTrigger } = state.settings;
+  // A short game would be over before that round, so there it starts after a third of the game.
+  const thirdIsOver = endTrigger.type === 'turnLimit' ? state.round > endTrigger.rounds / 3
+    : endTrigger.type === 'timeLimitMinutes' && now - state.startedAt > endTrigger.minutes * 20_000;
+  if (state.round < fromRound && !thirdIsOver) return;
+
+  const startPriceOf = (price: number) => Math.ceil((price * startPricePercent) / 100);
+  // Nobody can be alone in an auction, so at least two players must have the money for it.
+  const offers = data.board.tiles.filter(isProperty).filter((tile) => holdingOf(state, tile.id).ownerId === null
+    && activePlayers(state).filter((player) => player.cash >= startPriceOf(tile.price)).length > 1);
+  if (offers.length === 0 || randomInt(state, 100) >= chancePercent) return;
+  const tile = offers[randomInt(state, offers.length)]!;
+  const startPrice = startPriceOf(tile.price);
+  state.phase = { type: 'auctionInvite', tileId: tile.id, startPrice, waiting: roundTheTable(state), joined: [] };
+  record(state, null, `The Bank offers ${tile.name} at auction, starting at ${euro(startPrice)}`);
+}
+
+export function answerInvite(game: Game, player: Player, joins: boolean): void {
+  const { state } = game;
+  const invite = state.phase;
+  if (invite.type !== 'auctionInvite' || !invite.waiting.includes(player.id)) throw new RuleError('There is no auction for you to join.');
+  if (joins && player.cash < invite.startPrice) {
+    throw new RuleError(`You need ${euro(invite.startPrice)} in cash to join. You can borrow or sell shares first.`);
+  }
+  invite.waiting = invite.waiting.filter((id) => id !== player.id);
+  if (joins) invite.joined.push(player.id);
+  record(state, player.id, `${player.name} ${joins ? 'joined' : 'skipped'} the auction`);
+  advanceInvite(game);
+}
+
+/** Starts the auction when everyone has answered, or calls it off as soon as fewer than two players can be in it. */
+function advanceInvite(game: Game): void {
+  const { state } = game;
+  const invite = state.phase;
+  if (invite.type !== 'auctionInvite') return;
+  const { tileId, startPrice, waiting, joined } = invite;
+  if (joined.length + waiting.length < 2) return callOff(game, tileId);
+  if (waiting.length > 0) return;
+  const bidders = roundTheTable(state).filter((id) => joined.includes(id));
+  state.phase = { type: 'auction', tileId, bidders, highBid: 0, highBidderId: null, startPrice, byBank: true };
+  advanceAuction(game);
+}
+
+function callOff(game: Game, tileId: string): void {
+  record(game.state, null, `Too few players for an auction, so ${propertyById(game, tileId).name} stays with the Bank`);
+  game.state.phase = { type: 'turn' };
 }
 
 /** Skips players who cannot afford the next bid, and closes the auction when it is decided. */
@@ -302,11 +359,13 @@ function advanceAuction(game: Game): void {
   const { state } = game;
   const auction = state.phase;
   if (auction.type !== 'auction') return;
-  const { bidders, highBid, highBidderId, tileId } = auction;
+  const { bidders, highBid, highBidderId, tileId, byBank } = auction;
   const tile = propertyById(game, tileId);
-  while (bidders[0] && bidders[0] !== highBidderId && playerById(state, bidders[0]).cash <= highBid) bidders.shift();
+  while (bidders[0] && bidders[0] !== highBidderId && playerById(state, bidders[0]).cash < lowestBid(auction)) bidders.shift();
 
-  if (bidders[0] === undefined) {
+  if (byBank && highBidderId === null && bidders.length < 2) {
+    callOff(game, tileId);
+  } else if (bidders[0] === undefined) {
     record(state, null, `Nobody wanted ${tile.name} at auction`);
     state.phase = { type: 'turn' };
   } else if (bidders[0] === highBidderId) {
@@ -322,7 +381,9 @@ export function bid(game: Game, player: Player, amount: number): void {
   if (auction.type !== 'auction') return;
   requireWhole(amount, 'The bid');
   requireCash(player, amount);
-  if (amount <= auction.highBid) throw new RuleError(`The bid must be higher than ${euro(auction.highBid)}.`);
+  if (amount < lowestBid(auction)) {
+    throw new RuleError(`The bid must be ${auction.highBidderId ? `higher than ${euro(auction.highBid)}` : `at least ${euro(auction.startPrice)}`}.`);
+  }
   auction.highBid = amount;
   auction.highBidderId = player.id;
   auction.bidders.push(auction.bidders.shift()!);
@@ -367,9 +428,15 @@ export function removePlayer(game: Game, player: Player, now: number): void {
     finishGame(game);
   } else if (player.id === state.currentPlayerId) {
     nextTurn(game, now);
+  } else if (phase.type === 'auctionInvite') {
+    phase.waiting = phase.waiting.filter((id) => id !== player.id);
+    phase.joined = phase.joined.filter((id) => id !== player.id);
+    advanceInvite(game);
   } else if (phase.type === 'auction') {
     // Without the highest bidder there is no valid bid left, so the others get a new chance. With two players left the auction stops.
-    if (phase.highBidderId === player.id || !auctionsAllowed(state)) return startAuction(game, phase.tileId);
+    const noBidLeft = phase.highBidderId === player.id;
+    if (!phase.byBank && (noBidLeft || !auctionsAllowed(state))) return startAuction(game, phase.tileId);
+    if (noBidLeft) Object.assign(phase, { highBid: 0, highBidderId: null });
     phase.bidders = phase.bidders.filter((id) => id !== player.id);
     advanceAuction(game);
   } else {
@@ -455,4 +522,5 @@ export function nextTurn(game: Game, now: number): void {
   state.offers = [];
   state.phase = { type: 'turn' };
   state.priceHistory.push(sharePrice(state));
+  if (!later) maybeInviteToAuction(game, now);
 }

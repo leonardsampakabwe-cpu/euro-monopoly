@@ -106,11 +106,23 @@ export function assertInvariants(game: Game): void {
   }
 
   if (state.phase.type === 'auction') {
-    const { bidders, highBid, highBidderId } = state.phase;
+    const { bidders, highBid, highBidderId, startPrice, byBank } = state.phase;
     check(bidders.every((id) => active.has(id)), 'A player who is out can bid');
-    check(!bidders.includes(state.currentPlayerId), 'The player who declined can bid');
-    check(active.size > 2, 'An auction with two players');
+    if (!byBank) {
+      check(!bidders.includes(state.currentPlayerId), 'The player who declined can bid');
+      check(active.size > 2, 'An auction with two players');
+    }
+    check(!byBank || bidders.length > 1, 'A player is alone in an auction of the Bank');
+    check(highBidderId === null || highBid >= startPrice, 'A bid below the start price');
     check(highBidderId === null || playerById(state, highBidderId).cash >= highBid, 'The highest bidder cannot pay');
+  }
+
+  if (state.phase.type === 'auctionInvite') {
+    const { waiting, joined, tileId } = state.phase;
+    const asked = [...waiting, ...joined];
+    check(waiting.length > 0 && asked.length > 1 && new Set(asked).size === asked.length, 'A bad invite');
+    check(asked.every((id) => active.has(id)), 'A player who is out is invited');
+    check(holdingOf(state, tileId).ownerId === null, 'The Bank offers a property that is not its own');
   }
 
   const cardsHeld = players.reduce((sum, p) => sum + p.jailCards.length, 0);

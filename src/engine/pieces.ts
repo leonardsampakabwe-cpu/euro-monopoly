@@ -41,8 +41,11 @@ export function upgradeState(saved: GameState): GameState {
   const { marketNews = [], ...state } = saved as GameState & { marketNews?: MarketNews[] };
   const pieces = assignPieces(state.players.map((player) => currentPiece(player.piece)));
   const colors = assignColors(state.players.map((player) => player.color));
+  const { phase } = state;
   return {
     ...state,
+    // Before the Bank held auctions, each one started at €1.
+    phase: phase.type === 'auction' ? { ...phase, startPrice: phase.startPrice ?? 1, byBank: phase.byBank ?? false } : phase,
     rollCount: state.rollCount ?? 0,
     rolls: state.rolls ?? [],
     log: state.log ?? marketNews.map(({ turnNumber, headline, priceBefore, priceAfter }, index) => ({

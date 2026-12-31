@@ -1,7 +1,7 @@
 import type { GameData } from '../data/schema';
 import { borrow, buyShares, repayBank, repayPlayer, sellShares } from './bank';
 import {
-  bid, buyProperty, currentPlayer, declareBankruptcy, declineProperty, nextTurn, passBid, payDebt, payJailFine, removePlayer,
+  answerInvite, bid, buyProperty, currentPlayer, declareBankruptcy, declineProperty, nextTurn, passBid, payDebt, payJailFine, removePlayer,
   rollDice, useJailCard,
 } from './flow';
 import { MAX_PLAYERS, MIN_PLAYERS, openingMoney } from './money';
@@ -144,7 +144,7 @@ function perform(game: Game, action: Action, now: number): void {
   };
   const duringTurn = () => allow(isCurrent && phase.type === 'turn', 'You cannot do that right now.');
   const whenRaisingCash = () => allow(ownTurn || inDebt, 'You can only do that on your own turn or when you owe money.');
-  const outsideAuction = () => allow(phase.type !== 'auction', 'Deals have to wait until the auction is over.');
+  const outsideAuction = () => allow(phase.type !== 'auction' && phase.type !== 'auctionInvite', 'Deals have to wait until the auction is over.');
 
   switch (action.type) {
     case 'rollDice':
@@ -184,6 +184,9 @@ function perform(game: Game, action: Action, now: number): void {
     case 'passBid':
       allow(phase.type === 'auction' && phase.bidders[0] === player.id, 'It is not your turn to bid.');
       return action.type === 'bid' ? bid(game, player, action.amount) : passBid(game);
+    case 'joinAuction':
+    case 'skipAuction':
+      return answerInvite(game, player, action.type === 'joinAuction');
 
     case 'sellBuildings':
       whenRaisingCash();

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS } from '../src/engine';
+import { DEFAULT_SETTINGS, type GameState } from '../src/engine';
 import type { ClientEvents, Reply, RoomView, Seat, ServerEvents } from '../src/online/protocol';
 import { createApp } from './app';
 import { Rooms } from './rooms';
@@ -309,6 +309,51 @@ describe('Rooms', () => {
     rooms.removeOldRooms();
     expect(() => rooms.view(empty.code)).toThrow('no room');
     expect(rooms.view(busy.code).players).toHaveLength(1);
+  });
+
+  /** Three players in round 15, just after the Bank offered a property at auction. */
+  function invitedRoom(rooms: Rooms) {
+    const seats = ['Anna', 'Ben', 'Cleo'].reduce<Seat[]>((all, name) => [...all, all[0] ? rooms.join(all[0].code, name) : rooms.create(name)], []);
+    for (const { code, playerId } of seats) rooms.connection(code, playerId, 1);
+    const { code, playerId } = seats[0]!;
+    rooms.start(code, playerId);
+    const room = (rooms as unknown as { rooms: Map<string, { game: { state: GameState } }> }).rooms.get(code)!;
+    const waiting = seats.map((seat) => seat.playerId);
+    room.game.state.phase = { type: 'auctionInvite', tileId: 'paris', startPrice: 400, waiting, joined: [] };
+    return { code, ids: waiting, phase: () => rooms.view(code).state!.phase };
+  }
+
+  it('does not let an auction of the Bank wait for players who are offline', () => {
+    let time = 0;
+    const rooms = new Rooms({ now: () => time });
+    const { code, ids: [anna, ben, cleo], phase } = invitedRoom(rooms);
+    rooms.connection(code, cleo!, -1);
+    time = 60_000;
+    // Anna and Ben are still thinking, so Cleo may come back.
+    expect(rooms.skipAbsent()).toEqual([]);
+    rooms.move(code, { type: 'joinAuction', playerId: ben! });
+    rooms.move(code, { type: 'joinAuction', playerId: anna! });
+    expect(phase()).toMatchObject({ type: 'auctionInvite', waiting: [cleo] });
+    expect(rooms.skipAbsent()).toEqual([code]);
+    expect(phase()).toMatchObject({ type: 'auction', bidders: [anna, ben] });
+    expect(rooms.skipAbsent()).toEqual([]);
+  });
+
+  it('gives a player who lost the connection a moment to come back to an auction', () => {
+    let time = 0;
+    const rooms = new Rooms({ now: () => time });
+    const { code, ids: [anna, ben, cleo], phase } = invitedRoom(rooms);
+    rooms.move(code, { type: 'joinAuction', playerId: anna! });
+    for (const id of [ben!, cleo!]) rooms.connection(code, id, -1);
+    time = 10_000;
+    expect(rooms.skipAbsent()).toEqual([]);
+    // With nobody there at all, everything just waits.
+    rooms.connection(code, anna!, -1);
+    time = 60_000;
+    expect(rooms.skipAbsent()).toEqual([]);
+    rooms.connection(code, anna!, 1);
+    expect(rooms.skipAbsent()).toEqual([code]);
+    expect(phase().type).toBe('turn');
   });
 
   it('only returns to the lobby after the game is over', () => {

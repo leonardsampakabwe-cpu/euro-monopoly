@@ -11,6 +11,8 @@ import type { RoomStore } from './saves';
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 5;
 const MAX_ROOMS = 1000;
+/** How long an auction of the Bank waits for the answer of someone who lost their connection. */
+const ANSWER_TIME = 20 * 1000;
 const EMPTY_ROOM_LIFETIME = 12 * 60 * 60 * 1000;
 
 interface Member {
@@ -22,6 +24,8 @@ interface Member {
   color: PlayerColor;
   /** Open browser tabs for this seat. */
   connections: number;
+  /** When the last tab closed. Only counts while there are none. */
+  offlineSince: number;
 }
 
 interface Room {
@@ -53,7 +57,7 @@ export class Rooms {
       const game = { data: gameData, state: { ...upgradeState(state), startedAt } };
       this.rooms.set(code, {
         code, hostId, settings, game, lastUsed: now(),
-        members: withLooks(members.map((member) => ({ ...member, piece: null, color: PLAYER_COLORS[0], connections: 0 })), game),
+        members: withLooks(members.map((member) => ({ ...member, piece: null, color: PLAYER_COLORS[0], connections: 0, offlineSince: now() })), game),
       });
     }
   }
@@ -69,7 +73,7 @@ export class Rooms {
     do {
       code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
     } while (this.rooms.has(code));
-    const member = newMember(name, []);
+    const member = newMember(name, [], this.now());
     this.rooms.set(code, {
       code, hostId: member.id, members: [member], settings: DEFAULT_SETTINGS, game: null, lastUsed: this.now(),
     });
@@ -81,7 +85,7 @@ export class Rooms {
     if (room.game) throw new RuleError('That game has already started.');
     if (room.members.length >= MAX_PLAYERS) throw new RuleError('That room is full.');
     requireFreeName(room.members, name);
-    const member = newMember(name, room.members);
+    const member = newMember(name, room.members, this.now());
     room.members.push(member);
     return { code, playerId: member.id, token: member.token };
   }
@@ -99,6 +103,7 @@ export class Rooms {
     if (!room || !member) return;
     member.connections += change;
     room.lastUsed = this.now();
+    if (member.connections === 0) member.offlineSince = this.now();
   }
 
   /** Leaving a lobby gives up the seat. Leaving a running game keeps it, so the player can come back. */
@@ -180,6 +185,26 @@ export class Rooms {
     this.save(room);
   }
 
+  /**
+   * An auction of the Bank asks everyone. Whoever stays offline while the others have answered skips it, so
+   * nobody has to wait for them. Returns the rooms where that happened. Rooms where everyone is gone just wait.
+   */
+  skipAbsent(): string[] {
+    const changed: string[] = [];
+    for (const { code, members, game } of this.rooms.values()) {
+      const phase = game?.state.phase;
+      if (phase?.type !== 'auctionInvite' || members.every((member) => member.connections === 0)) continue;
+      const waiting = members.filter((member) => phase.waiting.includes(member.id));
+      if (!waiting.every(({ connections, offlineSince }) => connections === 0 && this.now() - offlineSince >= ANSWER_TIME)) continue;
+      for (const { id } of waiting) {
+        // The invite can be over before the last one.
+        if (this.rooms.get(code)!.game!.state.phase.type === 'auctionInvite') this.move(code, { type: 'skipAuction', playerId: id });
+      }
+      changed.push(code);
+    }
+    return changed;
+  }
+
   view(code: string): RoomView {
     const room = this.find(code);
     const { members, settings, game } = room;
@@ -252,7 +277,7 @@ function withLooks(members: Member[], { state }: Game): Member[] {
   });
 }
 
-function newMember(name: string, others: Member[]): Member {
+function newMember(name: string, others: Member[], now: number): Member {
   const color = PLAYER_COLORS.find((candidate) => others.every((member) => member.color !== candidate))!;
-  return { id: randomBytes(6).toString('hex'), name, token: randomBytes(24).toString('hex'), piece: null, color, connections: 0 };
+  return { id: randomBytes(6).toString('hex'), name, token: randomBytes(24).toString('hex'), piece: null, color, connections: 0, offlineSince: now };
 }
